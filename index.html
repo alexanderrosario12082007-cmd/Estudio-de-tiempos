@@ -1,0 +1,2632 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ChronoLean | Estudio de Tiempos y Métodos</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono para números tabulares precisos -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Asegura que los números no salten al cambiar de dígito */
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+        /* Oculta flechas de subir/bajar en campos numéricos de la matriz */
+        .no-spinner::-webkit-outer-spin-button,
+        .no-spinner::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        .no-spinner {
+            -moz-appearance: textfield;
+        }
+        /* Scrollbar personalizado limpio */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col selection:bg-blue-100 selection:text-blue-900">
+
+    <!-- Barra de Navegación Superior -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+            <!-- Logo / Título -->
+            <div class="flex items-center gap-2.5">
+                <div class="bg-blue-600 text-white p-2 rounded-xl shadow-xs">
+                    <i data-lucide="timer" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-slate-900 text-base sm:text-lg leading-tight tracking-tight">ChronoLean</h1>
+                    <p class="text-[11px] text-slate-500 font-medium hidden sm:block">Estudio de Tiempos e Ingeniería de Métodos</p>
+                </div>
+            </div>
+
+            <!-- Selector de Unidad de Tiempo y Acciones de Almacenamiento -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Selector de Ventana / Vista (Cronómetro vs Matriz) -->
+                <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/70">
+                    <button id="tab-stopwatch" onclick="switchView('stopwatch')"
+                        class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white text-slate-900 shadow-sm">
+                        <i data-lucide="timer" class="w-3.5 h-3.5 text-blue-600"></i>
+                        <span>Cronómetro</span>
+                    </button>
+                    <button id="tab-matrix" onclick="switchView('matrix')"
+                        class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900 relative">
+                        <i data-lucide="table-2" class="w-3.5 h-3.5 text-emerald-600"></i>
+                        <span>Matriz</span>
+                        <span id="matrix-badge" class="hidden px-1.5 py-0.2 bg-emerald-600 text-white text-[10px] rounded-full font-mono">0</span>
+                    </button>
+                    <button id="tab-standard" onclick="switchView('standard')"
+                        class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900 relative">
+                        <i data-lucide="calculator" class="w-3.5 h-3.5 text-indigo-600"></i>
+                        <span>Tiempo Estándar</span>
+                    </button>
+                    <button id="tab-capacity" onclick="switchView('capacity')"
+                        class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900 relative">
+                        <i data-lucide="gauge" class="w-3.5 h-3.5 text-amber-600"></i>
+                        <span>Capacidad</span>
+                    </button>
+                </div>
+
+                <div class="h-5 w-px bg-slate-200 hidden sm:block"></div>
+
+                <!-- Botón Nueva Toma (+) y Guardar / Cargar -->
+                <div class="flex items-center gap-1.5">
+                    <button id="btn-new-take" onclick="openNewTakeModal()" title="Nueva Toma" aria-label="Nueva Toma"
+                        class="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-emerald-600 text-white border border-emerald-700/20 hover:bg-emerald-700 shadow-xs transition-all">
+                        <i data-lucide="plus" class="w-4 h-4 stroke-[2.5]"></i>
+                    </button>
+                    <button id="btn-save-study" onclick="saveStudy()" title="Guardar estudio actual en memoria"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 text-blue-700 border border-blue-200/80 text-xs font-semibold hover:bg-blue-100 transition-all">
+                        <i data-lucide="save" class="w-3.5 h-3.5"></i>
+                        <span class="hidden sm:inline">Guardar</span>
+                    </button>
+                    <button id="btn-open-history" onclick="openHistoryModal()" title="Cargar estudios guardados"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white text-slate-700 border border-slate-200 text-xs font-semibold hover:bg-slate-50 hover:text-blue-600 transition-all shadow-sm relative">
+                        <i data-lucide="folder-open" class="w-3.5 h-3.5"></i>
+                        <span class="hidden sm:inline">Cargar</span>
+                        <span id="saved-count-badge" class="hidden ml-0.5 px-1.5 py-0.2 bg-blue-600 text-white text-[10px] rounded-full font-mono">0</span>
+                    </button>
+                </div>
+
+                <div class="h-5 w-px bg-slate-200 hidden sm:block"></div>
+
+                <!-- Selector de Unidad -->
+                <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/60">
+                    <button id="unit-standard" onclick="setUnit('standard')" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white text-slate-900 shadow-sm">
+                        <span class="sm:hidden">MM:SS</span>
+                        <span class="hidden sm:inline">Estándar (MM:SS.cc)</span>
+                    </button>
+                    <button id="unit-decimal" onclick="setUnit('decimal')" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900">
+                        <span class="sm:hidden">Dec (DM)</span>
+                        <span class="hidden sm:inline">Min. Decimales (DM)</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- VENTANA 1: CRONÓMETRO Y REGISTRO DE CICLOS -->
+    <main id="view-stopwatch" class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        
+        <!-- Columna Izquierda: Cronómetro y Controles (7 columnas en desktop) -->
+        <div class="lg:col-span-7 flex flex-col gap-6">
+            
+            <!-- Tarjeta de Datos del Estudio -->
+            <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="operation-name" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Operación / Proceso</label>
+                        <input type="text" id="operation-name" placeholder="Ej. Ensamble de carcasa" value="Operación 01 - Ciclo General"
+                            class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all">
+                    </div>
+                    <div>
+                        <label for="operator-name" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Operario / Estación</label>
+                        <input type="text" id="operator-name" placeholder="Ej. Estación A - Juan P." value="Estación 01"
+                            class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all">
+                    </div>
+                </div>
+                <!-- Metadatos adicionales del elemento actual -->
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 mt-4 pt-4 border-t border-slate-100">
+                    <div class="sm:col-span-8">
+                        <label for="element-description" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Descripción Detallada del Elemento</label>
+                        <input type="text" id="element-description" placeholder="Ej. Sujetar la bolsa, embolsar 4 und y dejar sobre la banda" value="Elemento principal - Toma activa"
+                            class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <div class="flex items-center gap-1 mb-1.5">
+                            <label for="rating-factor" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider truncate">Val. (V)</label>
+                            <button type="button" onclick="openRatingScaleModal()" title="Ver escala de valoración" aria-label="Información de escala de valoración"
+                                class="inline-flex items-center justify-center w-4 h-4 rounded-full border border-slate-300 bg-slate-100 text-slate-600 hover:bg-blue-600 hover:text-white hover:border-blue-600 transition-colors text-[10px] font-serif italic font-bold leading-none shrink-0">
+                                i
+                            </button>
+                        </div>
+                        <input type="text" inputmode="decimal" id="rating-factor" value="1.0"
+                            class="no-spinner w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-semibold text-slate-800 text-center focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label for="frequency-factor" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5 truncate">Frec. (F)</label>
+                        <input type="text" inputmode="numeric" id="frequency-factor" value="1"
+                            class="no-spinner w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-semibold text-slate-800 text-center focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all">
+                    </div>
+                </div>
+                <!-- Banner de Toma Complementaria Activa -->
+                <div id="complementary-banner" class="hidden mt-4 pt-3.5 border-t border-amber-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs bg-amber-50/90 text-amber-950 p-3 rounded-xl border">
+                    <div class="flex items-start sm:items-center gap-2">
+                        <i data-lucide="list-plus" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5 sm:mt-0"></i>
+                        <span id="complementary-banner-text">Completando tomas faltantes de la Matriz.</span>
+                    </div>
+                    <button type="button" onclick="cancelComplementaryTake()" class="self-end sm:self-auto px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-amber-900 font-semibold hover:bg-amber-100 transition-colors shrink-0">
+                        Cancelar modo
+                    </button>
+                </div>
+            </div>
+
+            <!-- Tarjeta Principal del Cronómetro -->
+            <div class="bg-white p-6 sm:p-10 rounded-3xl border border-slate-200 shadow-sm flex flex-col items-center justify-center relative overflow-hidden">
+                <!-- Indicador de estado superior -->
+                <div class="flex items-center gap-2 mb-6">
+                    <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-slate-300 transition-colors"></span>
+                    <span id="status-text" class="text-xs font-semibold uppercase tracking-widest text-slate-400">Listo para iniciar</span>
+                </div>
+
+                <!-- Display Principal de Tiempo -->
+                <div class="text-center my-2">
+                    <div id="main-display" class="font-mono text-5xl sm:text-7xl font-bold text-slate-900 tracking-tight tabular-nums select-none">
+                        00:00<span class="text-3xl sm:text-5xl text-slate-400">.00</span>
+                    </div>
+                    <!-- Display Secundario (Conversión en tiempo real) -->
+                    <div class="mt-3 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100 text-slate-600 font-mono text-xs sm:text-sm tabular-nums">
+                        <span id="secondary-label" class="text-slate-400 font-sans font-medium">Equivalente:</span>
+                        <span id="secondary-display" class="font-semibold text-slate-800">0.000 min</span>
+                    </div>
+                </div>
+
+                <!-- Tiempo de la Vuelta / Ciclo Actual -->
+                <div class="mt-6 pt-5 border-t border-slate-100 w-full max-w-xs flex justify-between items-center text-sm">
+                    <span class="text-slate-500 font-medium">Ciclo actual (#<span id="current-lap-num">1</span>):</span>
+                    <span id="current-lap-display" class="font-mono font-semibold text-blue-600 tabular-nums">00:00.00</span>
+                </div>
+
+                <!-- Botonera Principal -->
+                <div class="grid grid-cols-4 gap-2.5 sm:gap-3 w-full mt-8">
+                    <!-- Botón Reiniciar -->
+                    <button id="btn-reset" onclick="resetTimer()" disabled
+                        class="flex flex-col items-center justify-center py-3.5 px-2 sm:px-3 rounded-2xl border border-slate-200 bg-slate-50 text-slate-600 font-semibold text-xs sm:text-sm hover:bg-slate-100 active:scale-95 disabled:opacity-40 disabled:pointer-events-none transition-all">
+                        <i data-lucide="rotate-ccw" class="w-5 h-5 mb-1"></i>
+                        <span>Reiniciar</span>
+                        <span class="text-[10px] text-slate-400 font-normal mt-0.5 hidden sm:inline">[Tecla R]</span>
+                    </button>
+
+                    <!-- Botón Iniciar / Pausar -->
+                    <button id="btn-start-pause" onclick="toggleTimer()"
+                        class="flex flex-col items-center justify-center py-3.5 px-2 sm:px-3 rounded-2xl bg-blue-600 text-white font-semibold text-xs sm:text-sm shadow-md shadow-blue-600/20 hover:bg-blue-700 active:scale-95 transition-all">
+                        <i id="icon-start-pause" data-lucide="play" class="w-5 h-5 mb-1 fill-current"></i>
+                        <span id="text-start-pause">Iniciar</span>
+                        <span class="text-[10px] text-blue-200 font-normal mt-0.5 hidden sm:inline">[Espacio]</span>
+                    </button>
+
+                    <!-- Botón Registrar Ciclo (Lap) -->
+                    <button id="btn-lap" onclick="recordLap()" disabled
+                        class="flex flex-col items-center justify-center py-3.5 px-2 sm:px-3 rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-700 font-semibold text-xs sm:text-sm hover:bg-emerald-100 active:scale-95 disabled:opacity-40 disabled:pointer-events-none transition-all">
+                        <i data-lucide="flag" class="w-5 h-5 mb-1"></i>
+                        <span>Ciclo</span>
+                        <span class="text-[10px] text-emerald-600/70 font-normal mt-0.5 hidden sm:inline">[Tecla V]</span>
+                    </button>
+
+                    <!-- Botón Flecha (->) Pasar tiempos a la Matriz sin iniciar Nueva Toma -->
+                    <button id="btn-send-to-matrix" onclick="sendCurrentLapsToMatrix()" disabled
+                        title="Pasar tiempos tomados a la Matriz de Estudio sin iniciar nueva toma"
+                        class="flex flex-col items-center justify-center py-3.5 px-2 sm:px-3 rounded-2xl border border-indigo-200 bg-indigo-50 text-indigo-700 font-semibold text-xs sm:text-sm hover:bg-indigo-100 active:scale-95 disabled:opacity-40 disabled:pointer-events-none transition-all">
+                        <span class="inline-flex items-center justify-center font-mono text-base font-bold leading-none mb-1">-&gt;</span>
+                        <span>A Matriz</span>
+                        <span class="text-[10px] text-indigo-600/75 font-normal mt-0.5 hidden sm:inline">Enviar</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Resumen Estadístico Rápido -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <span class="text-xs font-medium text-slate-400 block">Ciclos (n)</span>
+                    <span id="stat-count" class="font-mono text-xl font-bold text-slate-800 mt-1 block tabular-nums">0</span>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <span class="text-xs font-medium text-slate-400 block">Promedio</span>
+                    <span id="stat-avg" class="font-mono text-xl font-bold text-blue-600 mt-1 block tabular-nums">-</span>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <span class="text-xs font-medium text-slate-400 block">Mínimo (Mejor)</span>
+                    <span id="stat-min" class="font-mono text-xl font-bold text-emerald-600 mt-1 block tabular-nums">-</span>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <span class="text-xs font-medium text-slate-400 block">Máximo (Lento)</span>
+                    <span id="stat-max" class="font-mono text-xl font-bold text-amber-600 mt-1 block tabular-nums">-</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Columna Derecha: Tabla de Registro de Tiempos (5 columnas en desktop) -->
+        <div class="lg:col-span-5 bg-white rounded-3xl border border-slate-200 shadow-sm flex flex-col h-[540px] lg:h-[620px] overflow-hidden">
+            <!-- Header de la Tabla -->
+            <div class="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                <div>
+                    <h2 class="font-bold text-slate-800 text-base">Lecturas Registradas</h2>
+                    <p class="text-xs text-slate-500">Historial de ciclos cronometrados</p>
+                </div>
+                <button id="btn-export" onclick="exportCSV()" disabled
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 hover:text-blue-600 disabled:opacity-40 disabled:pointer-events-none transition-all shadow-sm">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                    <span>Exportar CSV</span>
+                </button>
+            </div>
+
+            <!-- Contenedor de Tabla con Scroll -->
+            <div class="flex-1 overflow-y-auto relative">
+                <table class="w-full text-left border-collapse">
+                    <thead class="bg-slate-50 sticky top-0 z-10 border-b border-slate-200/80 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                        <tr>
+                            <th class="py-3 px-4 w-16 text-center">Ciclo</th>
+                            <th class="py-3 px-4">Tiempo Ciclo</th>
+                            <th class="py-3 px-4">Acumulado</th>
+                            <th class="py-3 px-4 w-12 text-center"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="laps-table-body" class="divide-y divide-slate-100 text-sm">
+                        <!-- Estado vacío inicial -->
+                        <tr id="empty-state">
+                            <td colspan="4" class="py-16 px-4 text-center">
+                                <div class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-slate-100 text-slate-400 mb-3">
+                                    <i data-lucide="clock" class="w-6 h-6"></i>
+                                </div>
+                                <p class="text-slate-600 font-medium text-sm">Aún no hay lecturas</p>
+                                <p class="text-slate-400 text-xs mt-1 max-w-[220px] mx-auto">Inicia el cronómetro y presiona "Registrar Ciclo" o la tecla V al finalizar cada repetición.</p>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- VENTANA 2: MATRIZ DE ESTUDIO DE TIEMPOS -->
+    <section id="view-matrix" class="hidden flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/70">
+                <div class="flex items-center gap-2.5">
+                    <div class="bg-emerald-100 text-emerald-700 p-2 rounded-xl">
+                        <i data-lucide="table-2" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h2 class="font-bold text-slate-800 text-base">Matriz de Estudio de Tiempos</h2>
+                        <p class="text-xs text-slate-500">Edita directamente <span class="font-semibold text-slate-700">V</span>, <span class="font-semibold text-slate-700">F</span> o cualquier observación, y elimina tomas extras cuando excedan <span class="font-mono font-bold text-slate-700">n</span>.</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 self-end sm:self-auto">
+                    <button onclick="switchView('stopwatch')"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 text-xs font-semibold hover:bg-blue-100 transition-all">
+                        <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+                        <span>Volver al Cronómetro</span>
+                    </button>
+                    <span id="sheet-activity-count" class="px-2.5 py-1 rounded-lg bg-slate-200/70 text-slate-700 font-mono text-xs font-semibold">0 actividades</span>
+                    <button id="btn-clear-sheet" onclick="clearSheetActivities()" disabled
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-600 text-xs font-semibold hover:text-red-600 hover:bg-red-50 disabled:opacity-40 disabled:pointer-events-none transition-all">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        <span>Limpiar Matriz</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table id="study-sheet-table" class="w-full text-left border-collapse min-w-[920px]">
+                    <thead id="study-sheet-thead">
+                        <!-- Renderizado dinámicamente según el máximo de observaciones registradas (mínimo 10) -->
+                    </thead>
+                    <tbody id="study-sheet-body" class="divide-y divide-slate-200 text-xs">
+                        <tr id="sheet-empty-state">
+                            <td colspan="15" class="py-14 px-4 text-center text-slate-400">
+                                <p class="font-medium text-slate-600 text-sm">Aún no hay tomas registradas en la matriz</p>
+                                <p class="text-xs mt-1">Usa el botón <span class="font-mono font-bold text-indigo-700">-&gt; A Matriz</span> en el cronómetro para pasar tiempos sin iniciar nueva toma, o presiona <span class="font-semibold text-emerald-700">Nueva Toma (+)</span> para pasarlos automáticamente al iniciar otra toma.</p>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- VENTANA 3: CÁLCULO DE TIEMPO ESTÁNDAR Y HOMOLOGACIÓN -->
+    <section id="view-standard" class="hidden flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/70">
+                <div class="flex items-center gap-2.5">
+                    <div class="bg-indigo-100 text-indigo-700 p-2 rounded-xl">
+                        <i data-lucide="calculator" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h2 class="font-bold text-slate-800 text-base">Cálculo de Tiempo Estándar y Homologación</h2>
+                        <p class="text-xs text-slate-500">Calcula automáticamente <span class="font-semibold text-slate-700">Tiempo Obs.</span>, <span class="font-semibold text-slate-700">Tiemp básico</span> (<span class="font-mono">TO × V</span>), <span class="font-semibold text-slate-700">Tiempo Stad.</span> (<span class="font-mono">TB × (1 + Suplemen)</span>) y <span class="font-semibold text-slate-700">Homologación</span> (<span class="font-mono">Tiempo Stad. / Frecuencia</span>).</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 self-end sm:self-auto">
+                    <button onclick="switchView('matrix')"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold hover:bg-emerald-100 transition-all">
+                        <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+                        <span>Ir a Matriz</span>
+                    </button>
+                    <button id="btn-export-standard" onclick="exportStandardCSV()" disabled
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 hover:text-indigo-600 disabled:opacity-40 disabled:pointer-events-none transition-all shadow-sm">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                        <span>Exportar Tabla</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse min-w-[960px]">
+                    <thead>
+                        <tr class="bg-white border-b-2 border-slate-800 text-[11px] font-bold text-slate-900 uppercase tracking-wider text-center">
+                            <th class="py-3 px-2.5 border-r border-slate-200 w-16">N°<br>ACT</th>
+                            <th class="py-3 px-3 border-r border-slate-200 text-left min-w-[260px]">DESCRIPCIÓN DETALLADA DEL ELEMENTO</th>
+                            <th class="py-3 px-2.5 border-r border-slate-200 w-40">NOMBRE DEL<br>OPERARIO</th>
+                            <th class="py-3 px-2 border-r border-slate-200 w-24">V<br><span class="text-[10px] font-semibold text-slate-500 normal-case">(Valoración)</span></th>
+                            <th class="py-3 px-2.5 border-r border-slate-200 w-24">Tiempo<br>Obs.</th>
+                            <th class="py-3 px-2.5 border-r border-slate-200 w-24">Tiemp<br>basico</th>
+                            <th class="py-3 px-2.5 border-r border-slate-200 w-28">
+                                <div class="inline-flex items-center justify-center gap-1">
+                                    <span>Suplemen</span>
+                                    <button type="button" onclick="openAllowancesModal()" title="Ver suplementos recomendados por OIT" aria-label="Información de suplementos recomendados por OIT"
+                                        class="inline-flex items-center justify-center w-4 h-4 rounded-full border border-slate-300 bg-slate-100 text-slate-600 hover:bg-indigo-600 hover:text-white hover:border-indigo-600 transition-colors text-[10px] font-serif italic font-bold leading-none shrink-0">
+                                        i
+                                    </button>
+                                </div>
+                                <span class="text-[10px] font-semibold text-slate-500 normal-case block">(%)</span>
+                            </th>
+                            <th class="py-3 px-2.5 border-r border-slate-200 w-24">Tiempo<br>Stad.</th>
+                            <th class="py-3 px-2.5 w-32">Homologación</th>
+                        </tr>
+                    </thead>
+                    <tbody id="standard-time-body" class="divide-y divide-slate-200 text-xs">
+                        <tr id="standard-empty-state">
+                            <td colspan="9" class="py-14 px-4 text-center text-slate-400">
+                                <p class="font-medium text-slate-600 text-sm">Aún no hay actividades para calcular el Tiempo Estándar</p>
+                                <p class="text-xs mt-1">Registra tiempos en el cronómetro y envíalos a la <span class="font-semibold text-emerald-700">Matriz</span> para ver automáticamente el cálculo aquí.</p>
+                            </td>
+                        </tr>
+                    </tbody>
+                    <tfoot id="standard-time-foot" class="hidden bg-slate-50 border-t-2 border-slate-800 text-xs font-bold text-slate-900">
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- VENTANA 4: CAPACIDAD DE PRODUCCIÓN -->
+    <section id="view-capacity" class="hidden flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/70">
+                <div class="flex items-center gap-2.5">
+                    <div class="bg-amber-100 text-amber-700 p-2 rounded-xl">
+                        <i data-lucide="gauge" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h2 class="font-bold text-slate-800 text-base">Capacidad de Producción</h2>
+                        <p class="text-xs text-slate-500">Calcula la producción por minuto de cada operación como <span class="font-mono font-semibold text-slate-800">60 / Homologación</span> (60 seg/min ÷ homologación por operación).</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 self-end sm:self-auto">
+                    <button onclick="switchView('standard')"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-semibold hover:bg-indigo-100 transition-all">
+                        <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+                        <span>Tiempo Estándar</span>
+                    </button>
+                    <button id="btn-export-capacity" onclick="exportCapacityCSV()" disabled
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 hover:text-amber-700 disabled:opacity-40 disabled:pointer-events-none transition-all shadow-sm">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                        <span>Exportar CSV</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse min-w-[820px]">
+                    <thead>
+                        <tr class="bg-white border-b-2 border-slate-800 text-[11px] font-bold text-slate-900 uppercase tracking-wider text-center">
+                            <th class="py-3 px-2.5 border-r border-slate-200 w-16">N°<br>ACT</th>
+                            <th class="py-3 px-3 border-r border-slate-200 text-left min-w-[260px]">OPERACIÓN / ELEMENTO</th>
+                            <th class="py-3 px-2.5 border-r border-slate-200 w-40">NOMBRE DEL<br>OPERARIO</th>
+                            <th class="py-3 px-2.5 border-r border-slate-200 w-28">Tiempo<br>Stad.</th>
+                            <th class="py-3 px-2.5 border-r border-slate-200 w-24">Frec.<br>(F)</th>
+                            <th class="py-3 px-2.5 border-r border-slate-200 w-32">Homologación</th>
+                            <th class="py-3 px-3 w-40 bg-amber-50/80">Capacidad<br><span class="text-[10px] font-semibold text-amber-800 normal-case">(60 / Homologación · und/min)</span></th>
+                        </tr>
+                    </thead>
+                    <tbody id="capacity-table-body" class="divide-y divide-slate-200 text-xs">
+                        <tr id="capacity-empty-state">
+                            <td colspan="7" class="py-14 px-4 text-center text-slate-400">
+                                <p class="font-medium text-slate-600 text-sm">Aún no hay operaciones para calcular la Capacidad de Producción</p>
+                                <p class="text-xs mt-1">Registra tiempos en el cronómetro y envíalos a la <span class="font-semibold text-emerald-700">Matriz</span> para ver automáticamente la capacidad por minuto.</p>
+                            </td>
+                        </tr>
+                    </tbody>
+                    <tfoot id="capacity-table-foot" class="hidden bg-slate-50 border-t-2 border-slate-800 text-xs font-bold text-slate-900">
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- Modal Nueva Toma (+) -->
+    <div id="new-take-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 transition-opacity">
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-lg flex flex-col overflow-hidden">
+            <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-emerald-50/50">
+                <div class="flex items-center gap-2.5">
+                    <div class="bg-emerald-100 text-emerald-700 p-2 rounded-xl">
+                        <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-slate-900 text-base">Nueva Toma de Tiempos</h3>
+                        <p class="text-xs text-slate-500">Configura la siguiente operación o estación antes de iniciar</p>
+                    </div>
+                </div>
+                <button onclick="closeNewTakeModal()" class="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-4">
+                <div id="pending-laps-banner" class="p-3.5 rounded-2xl bg-blue-50 border border-blue-200/80 text-xs text-blue-900 flex items-start gap-2.5">
+                    <i data-lucide="arrow-down-to-line" class="w-4 h-4 text-blue-600 shrink-0 mt-0.5"></i>
+                    <div id="pending-laps-text">
+                        Los tiempos actuales pasarán automáticamente a la <strong>Hoja de Estudio de Tiempos</strong> al confirmar.
+                    </div>
+                </div>
+
+                <div>
+                    <label for="new-take-operation" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Nombre de la Operación o Proceso</label>
+                    <input type="text" id="new-take-operation" placeholder="Ej. Empaque y Etiquetado Final"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="new-take-station" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Estación / Operación</label>
+                        <input type="text" id="new-take-station" placeholder="Ej. Estación 02 - Sellado"
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all">
+                    </div>
+                    <div>
+                        <label for="new-take-operator" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Nombre del Operario</label>
+                        <input type="text" id="new-take-operator" placeholder="Ej. Carlos Mendoza"
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="new-take-description" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Descripción Detallada del Elemento</label>
+                    <input type="text" id="new-take-description" placeholder="Ej. Sujetar 2 ofertas, sellar y colocar en túnel"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all">
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <div class="flex items-center gap-1.5 mb-1.5">
+                            <label for="new-take-rating" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider">Valoración</label>
+                            <button type="button" onclick="openRatingScaleModal()" title="Ver escala de valoración" aria-label="Información de escala de valoración"
+                                class="inline-flex items-center justify-center w-4 h-4 rounded-full border border-slate-300 bg-slate-100 text-slate-600 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 transition-colors text-[10px] font-serif italic font-bold leading-none shrink-0">
+                                i
+                            </button>
+                        </div>
+                        <input type="number" step="0.05" min="0.5" max="2.0" id="new-take-rating" value="1.0"
+                            class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all">
+                    </div>
+                    <div>
+                        <label for="new-take-frequency" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Frecuencia</label>
+                        <input type="number" step="1" min="1" id="new-take-frequency" value="1"
+                            class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all">
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-4 border-t border-slate-100 bg-slate-50/50 flex justify-end gap-2.5">
+                <button onclick="closeNewTakeModal()" class="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-100 transition-colors">
+                    Cancelar
+                </button>
+                <button onclick="confirmNewTake()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 shadow-xs transition-all">
+                    <i data-lucide="check" class="w-4 h-4"></i>
+                    <span>Mover Tiempos y Empezar Toma</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Historial / Cargar Estudios Guardados -->
+    <div id="history-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 transition-opacity">
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
+            <!-- Header Modal -->
+            <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                <div class="flex items-center gap-2.5">
+                    <div class="bg-blue-100 text-blue-600 p-2 rounded-xl">
+                        <i data-lucide="folder-open" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-slate-900 text-base">Estudios Guardados</h3>
+                        <p class="text-xs text-slate-500">Selecciona una toma de tiempos para cargarla en el cronómetro</p>
+                    </div>
+                </div>
+                <button onclick="closeHistoryModal()" class="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Lista de Estudios -->
+            <div id="saved-studies-list" class="flex-1 overflow-y-auto p-5 space-y-3">
+                <!-- Se llena dinámicamente con JS -->
+            </div>
+
+            <!-- Footer Modal -->
+            <div class="p-4 border-t border-slate-100 bg-slate-50/50 flex flex-wrap justify-between items-center gap-2 text-xs text-slate-500">
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="exportAllStudiesBackup()"
+                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 font-semibold hover:bg-slate-100 transition-colors">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                        <span>Respaldar JSON</span>
+                    </button>
+                    <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 font-semibold hover:bg-slate-100 transition-colors cursor-pointer">
+                        <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                        <span>Importar JSON</span>
+                        <input type="file" id="import-studies-input" accept=".json,application/json" onchange="importStudiesBackup(event)" class="hidden">
+                    </label>
+                </div>
+                <button onclick="closeHistoryModal()" class="px-4 py-2 rounded-xl bg-slate-900 text-white font-semibold hover:bg-slate-800 transition-colors">
+                    Cerrar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Informativo: Escala de Valoración -->
+    <div id="rating-scale-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 transition-opacity">
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
+            <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-blue-50/50">
+                <div class="flex items-center gap-2.5">
+                    <div class="bg-blue-100 text-blue-700 w-9 h-9 rounded-xl flex items-center justify-center font-serif italic font-bold text-base">
+                        i
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-slate-900 text-base">Escala de Valoración del Ritmo de Trabajo</h3>
+                        <p class="text-xs text-slate-500">Referencia descriptiva según escala de valoración (Hildegard Sarmiento Klapper)</p>
+                    </div>
+                </div>
+                <button onclick="closeRatingScaleModal()" class="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-5 overflow-y-auto">
+                <div class="overflow-hidden rounded-2xl border border-slate-200">
+                    <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                        <thead>
+                            <tr class="bg-[#4f81bd] text-white font-bold uppercase tracking-wider">
+                                <th class="py-3 px-4 w-28 text-center border-r border-white/25">ESCALA</th>
+                                <th class="py-3 px-4">DESCRIPCIÓN</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200">
+                            <tr class="bg-[#d0d8e8]/60 hover:bg-[#d0d8e8]/90 transition-colors">
+                                <td class="py-3 px-4 text-center font-mono font-semibold text-slate-900 border-r border-white/80 align-middle">0</td>
+                                <td class="py-3 px-4 text-slate-800">Actividad nula.</td>
+                            </tr>
+                            <tr class="bg-[#e9edf4]/80 hover:bg-[#e9edf4] transition-colors">
+                                <td class="py-3 px-4 text-center font-mono font-semibold text-slate-900 border-r border-white/80 align-middle">50</td>
+                                <td class="py-3 px-4 text-slate-800">Muy lento, movimientos torpes, inseguros, parece dormido, sin interés en el trabajo.</td>
+                            </tr>
+                            <tr class="bg-[#d0d8e8]/60 hover:bg-[#d0d8e8]/90 transition-colors">
+                                <td class="py-3 px-4 text-center font-mono font-semibold text-slate-900 border-r border-white/80 align-middle">75</td>
+                                <td class="py-3 px-4 text-slate-800">Constante, resuelto, sin prisa, como de obrero no pagado a destajo, pero bien dirigido, Parece lento pero no pierde tiempo.</td>
+                            </tr>
+                            <tr class="bg-[#e9edf4]/80 hover:bg-[#e9edf4] transition-colors">
+                                <td class="py-3 px-4 text-center font-mono font-bold text-slate-900 border-r border-white/80 align-middle">
+                                    100<br><span class="text-[11px] font-sans font-bold">(ritmo tipo)</span>
+                                </td>
+                                <td class="py-3 px-4 font-bold text-slate-900">Activo, capaz, como de operario calificado medio, logra con tranquilidad el nivel de calidad y precisión fijado.</td>
+                            </tr>
+                            <tr class="bg-[#d0d8e8]/60 hover:bg-[#d0d8e8]/90 transition-colors">
+                                <td class="py-3 px-4 text-center font-mono font-semibold text-slate-900 border-r border-white/80 align-middle">125</td>
+                                <td class="py-3 px-4 text-slate-800">Muy rápido; actúa con gran seguridad, destreza y coordinación de movimientos, muy por encima del obrero calificado medio</td>
+                            </tr>
+                            <tr class="bg-[#e9edf4]/80 hover:bg-[#e9edf4] transition-colors">
+                                <td class="py-3 px-4 text-center font-mono font-semibold text-slate-900 border-r border-white/80 align-middle">150</td>
+                                <td class="py-3 px-4 text-slate-800">Excepcionalmente rápido, concentración y esfuerzo intenso, sin probabilidad de durar por varios períodos.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="p-4 border-t border-slate-100 bg-slate-50/50 flex justify-between items-center text-xs text-slate-500">
+                <span>Hildegard Sarmiento Klapper</span>
+                <button onclick="closeRatingScaleModal()" class="px-4 py-2 rounded-xl bg-blue-600 text-white font-semibold hover:bg-blue-700 transition-colors">
+                    Entendido
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Informativo: Suplementos Recomendados por OIT -->
+    <div id="allowances-oit-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 transition-opacity">
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden">
+            <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-indigo-50/60">
+                <div class="flex items-center gap-2.5">
+                    <div class="bg-indigo-100 text-indigo-700 w-9 h-9 rounded-xl flex items-center justify-center font-serif italic font-bold text-base">
+                        i
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-slate-900 text-base">Suplementos Recomendados por OIT</h3>
+                        <p class="text-xs text-slate-500">Selecciona los suplementos aplicables para sumarlos y enviarlos al recuadro</p>
+                    </div>
+                </div>
+                <button onclick="closeAllowancesModal()" class="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-5 overflow-y-auto space-y-5 text-xs sm:text-sm text-slate-800">
+                <!-- Selector de actividad destino si existen actividades en la tabla -->
+                <div id="oit-target-activity-box" class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex-1">
+                        <label for="oit-activity-select" class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Actividad a actualizar</label>
+                        <select id="oit-activity-select" onchange="onOitActivityChange(this.value)"
+                            class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+                        </select>
+                    </div>
+                    <div class="bg-indigo-600 text-white px-4 py-2.5 rounded-2xl text-center shrink-0">
+                        <div class="text-[10px] uppercase tracking-wider text-indigo-200 font-semibold">Suma Seleccionada</div>
+                        <div id="oit-selected-sum-display" class="font-mono text-lg font-bold tabular-nums">0%</div>
+                    </div>
+                </div>
+
+                <!-- A. Suplementos Constantes -->
+                <div class="rounded-2xl border border-slate-200 overflow-hidden">
+                    <div class="bg-slate-100 px-4 py-2.5 font-bold text-slate-900 border-b border-slate-200 flex items-center justify-between">
+                        <span>A. Suplementos Constantes</span>
+                        <span class="text-[11px] font-normal text-slate-500">Marca los aplicables</span>
+                    </div>
+                    <div class="divide-y divide-slate-100 bg-white">
+                        <label class="flex items-center justify-between px-4 py-2.5 cursor-pointer hover:bg-indigo-50/40 transition-colors">
+                            <span class="inline-flex items-center gap-2.5">
+                                <input type="checkbox" data-oit-label="1. Suplemento personal" data-oit-value="5" onchange="recalculateOitSelection()" class="oit-allowance-check w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                <span>1. Suplemento personal</span>
+                            </span>
+                            <span class="font-mono font-bold text-indigo-700">5%</span>
+                        </label>
+                        <label class="flex items-center justify-between px-4 py-2.5 cursor-pointer hover:bg-indigo-50/40 transition-colors">
+                            <span class="inline-flex items-center gap-2.5">
+                                <input type="checkbox" data-oit-label="2. Suplemento por fatiga básica" data-oit-value="4" onchange="recalculateOitSelection()" class="oit-allowance-check w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                <span>2. Suplemento por fatiga básica</span>
+                            </span>
+                            <span class="font-mono font-bold text-indigo-700">4%</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- B. Suplementos Variables -->
+                <div class="rounded-2xl border border-slate-200 overflow-hidden">
+                    <div class="bg-slate-100 px-4 py-2.5 font-bold text-slate-900 border-b border-slate-200 flex items-center justify-between">
+                        <span>B. Suplementos Variables</span>
+                        <span class="text-[11px] font-normal text-slate-500">Se suman automáticamente al marcar</span>
+                    </div>
+                    <div class="divide-y divide-slate-100 bg-white">
+                        <!-- 1. Estar de pie -->
+                        <label class="flex items-center justify-between px-4 py-2.5 cursor-pointer hover:bg-indigo-50/40 transition-colors">
+                            <span class="inline-flex items-center gap-2.5 font-semibold">
+                                <input type="checkbox" data-oit-label="1. Suplemento por estar de pie" data-oit-value="2" onchange="recalculateOitSelection()" class="oit-allowance-check w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                <span>1. Suplemento por estar de pie</span>
+                            </span>
+                            <span class="font-mono font-bold text-slate-900">2%</span>
+                        </label>
+
+                        <!-- 2. Posición anormal -->
+                        <div class="px-4 py-2.5 space-y-1.5">
+                            <div class="font-semibold">2. Suplemento por posición anormal</div>
+                            <label class="pl-4 flex items-center justify-between text-slate-700 cursor-pointer hover:bg-slate-50 rounded-lg py-1 pr-1">
+                                <span class="inline-flex items-center gap-2">
+                                    <input type="checkbox" data-oit-label="2a. Posición un poco incómoda" data-oit-value="0" onchange="recalculateOitSelection()" class="oit-allowance-check w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                    <span>a. Un poco incómoda</span>
+                                </span>
+                                <span class="font-mono font-semibold">0%</span>
+                            </label>
+                            <label class="pl-4 flex items-center justify-between text-slate-700 cursor-pointer hover:bg-slate-50 rounded-lg py-1 pr-1">
+                                <span class="inline-flex items-center gap-2">
+                                    <input type="checkbox" data-oit-label="2b. Posición incómoda (agachado)" data-oit-value="2" onchange="recalculateOitSelection()" class="oit-allowance-check w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                    <span>b. Incómoda (agachado)</span>
+                                </span>
+                                <span class="font-mono font-semibold">2%</span>
+                            </label>
+                            <label class="pl-4 flex items-center justify-between text-slate-700 cursor-pointer hover:bg-slate-50 rounded-lg py-1 pr-1">
+                                <span class="inline-flex items-center gap-2">
+                                    <input type="checkbox" data-oit-label="2c. Posición muy incómoda (tendido, estirado)" data-oit-value="7" onchange="recalculateOitSelection()" class="oit-allowance-check w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                    <span>c. Muy incómoda (tendido, estirado)</span>
+                                </span>
+                                <span class="font-mono font-semibold">7%</span>
+                            </label>
+                        </div>
+
+                        <!-- 3. Uso de la fuerza o energía muscular -->
+                        <div class="px-4 py-2.5 space-y-2">
+                            <div class="font-semibold">3. Uso de la fuerza o energía muscular (Levantar, jalar o empujar)</div>
+                            <div class="pl-4 text-xs font-semibold text-slate-500">Peso levantado en libras:</div>
+                            <div class="pl-4 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                                <label class="flex items-center justify-between bg-slate-50 hover:bg-indigo-50/60 px-2.5 py-1.5 rounded-lg border border-slate-200/70 cursor-pointer">
+                                    <span class="inline-flex items-center gap-1.5"><input type="checkbox" data-oit-label="3. Fuerza 5 lb" data-oit-value="0" onchange="recalculateOitSelection()" class="oit-allowance-check w-3.5 h-3.5 rounded border-slate-300 text-indigo-600"><span>5 lb</span></span><span class="font-mono font-bold">0%</span>
+                                </label>
+                                <label class="flex items-center justify-between bg-slate-50 hover:bg-indigo-50/60 px-2.5 py-1.5 rounded-lg border border-slate-200/70 cursor-pointer">
+                                    <span class="inline-flex items-center gap-1.5"><input type="checkbox" data-oit-label="3. Fuerza 10 lb" data-oit-value="1" onchange="recalculateOitSelection()" class="oit-allowance-check w-3.5 h-3.5 rounded border-slate-300 text-indigo-600"><span>10 lb</span></span><span class="font-mono font-bold">1%</span>
+                                </label>
+                                <label class="flex items-center justify-between bg-slate-50 hover:bg-indigo-50/60 px-2.5 py-1.5 rounded-lg border border-slate-200/70 cursor-pointer">
+                                    <span class="inline-flex items-center gap-1.5"><input type="checkbox" data-oit-label="3. Fuerza 15 lb" data-oit-value="2" onchange="recalculateOitSelection()" class="oit-allowance-check w-3.5 h-3.5 rounded border-slate-300 text-indigo-600"><span>15 lb</span></span><span class="font-mono font-bold">2%</span>
+                                </label>
+                                <label class="flex items-center justify-between bg-slate-50 hover:bg-indigo-50/60 px-2.5 py-1.5 rounded-lg border border-slate-200/70 cursor-pointer">
+                                    <span class="inline-flex items-center gap-1.5"><input type="checkbox" data-oit-label="3. Fuerza 20 lb" data-oit-value="3" onchange="recalculateOitSelection()" class="oit-allowance-check w-3.5 h-3.5 rounded border-slate-300 text-indigo-600"><span>20 lb</span></span><span class="font-mono font-bold">3%</span>
+                                </label>
+                                <label class="flex items-center justify-between bg-slate-50 hover:bg-indigo-50/60 px-2.5 py-1.5 rounded-lg border border-slate-200/70 cursor-pointer">
+                                    <span class="inline-flex items-center gap-1.5"><input type="checkbox" data-oit-label="3. Fuerza 25 lb" data-oit-value="4" onchange="recalculateOitSelection()" class="oit-allowance-check w-3.5 h-3.5 rounded border-slate-300 text-indigo-600"><span>25 lb</span></span><span class="font-mono font-bold">4%</span>
+                                </label>
+                                <label class="flex items-center justify-between bg-slate-50 hover:bg-indigo-50/60 px-2.5 py-1.5 rounded-lg border border-slate-200/70 cursor-pointer">
+                                    <span class="inline-flex items-center gap-1.5"><input type="checkbox" data-oit-label="3. Fuerza 30 lb" data-oit-value="5" onchange="recalculateOitSelection()" class="oit-allowance-check w-3.5 h-3.5 rounded border-slate-300 text-indigo-600"><span>30 lb</span></span><span class="font-mono font-bold">5%</span>
+                                </label>
+                                <label class="flex items-center justify-between bg-slate-50 hover:bg-indigo-50/60 px-2.5 py-1.5 rounded-lg border border-slate-200/70 cursor-pointer">
+                                    <span class="inline-flex items-center gap-1.5"><input type="checkbox" data-oit-label="3. Fuerza 35 lb" data-oit-value="7" onchange="recalculateOitSelection()" class="oit-allowance-check w-3.5 h-3.5 rounded border-slate-300 text-indigo-600"><span>35 lb</span></span><span class="font-mono font-bold">7%</span>
+                                </label>
+                                <label class="flex items-center justify-between bg-slate-50 hover:bg-indigo-50/60 px-2.5 py-1.5 rounded-lg border border-slate-200/70 cursor-pointer">
+                                    <span class="inline-flex items-center gap-1.5"><input type="checkbox" data-oit-label="3. Fuerza 40 lb" data-oit-value="9" onchange="recalculateOitSelection()" class="oit-allowance-check w-3.5 h-3.5 rounded border-slate-300 text-indigo-600"><span>40 lb</span></span><span class="font-mono font-bold">9%</span>
+                                </label>
+                                <label class="flex items-center justify-between bg-slate-50 hover:bg-indigo-50/60 px-2.5 py-1.5 rounded-lg border border-slate-200/70 cursor-pointer">
+                                    <span class="inline-flex items-center gap-1.5"><input type="checkbox" data-oit-label="3. Fuerza 45 lb" data-oit-value="11" onchange="recalculateOitSelection()" class="oit-allowance-check w-3.5 h-3.5 rounded border-slate-300 text-indigo-600"><span>45 lb</span></span><span class="font-mono font-bold">11%</span>
+                                </label>
+                                <label class="flex items-center justify-between bg-slate-50 hover:bg-indigo-50/60 px-2.5 py-1.5 rounded-lg border border-slate-200/70 cursor-pointer">
+                                    <span class="inline-flex items-center gap-1.5"><input type="checkbox" data-oit-label="3. Fuerza 50 lb" data-oit-value="13" onchange="recalculateOitSelection()" class="oit-allowance-check w-3.5 h-3.5 rounded border-slate-300 text-indigo-600"><span>50 lb</span></span><span class="font-mono font-bold">13%</span>
+                                </label>
+                                <label class="flex items-center justify-between bg-slate-50 hover:bg-indigo-50/60 px-2.5 py-1.5 rounded-lg border border-slate-200/70 cursor-pointer">
+                                    <span class="inline-flex items-center gap-1.5"><input type="checkbox" data-oit-label="3. Fuerza 60 lb" data-oit-value="17" onchange="recalculateOitSelection()" class="oit-allowance-check w-3.5 h-3.5 rounded border-slate-300 text-indigo-600"><span>60 lb</span></span><span class="font-mono font-bold">17%</span>
+                                </label>
+                                <label class="flex items-center justify-between bg-slate-50 hover:bg-indigo-50/60 px-2.5 py-1.5 rounded-lg border border-slate-200/70 cursor-pointer">
+                                    <span class="inline-flex items-center gap-1.5"><input type="checkbox" data-oit-label="3. Fuerza 70 lb" data-oit-value="22" onchange="recalculateOitSelection()" class="oit-allowance-check w-3.5 h-3.5 rounded border-slate-300 text-indigo-600"><span>70 lb</span></span><span class="font-mono font-bold">22%</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- 4. Mala iluminación -->
+                        <div class="px-4 py-2.5 space-y-1.5">
+                            <div class="font-semibold">4. Mala iluminación</div>
+                            <label class="pl-4 flex items-center justify-between text-slate-700 cursor-pointer hover:bg-slate-50 rounded-lg py-1 pr-1">
+                                <span class="inline-flex items-center gap-2"><input type="checkbox" data-oit-label="4a. Iluminación un poco debajo" data-oit-value="0" onchange="recalculateOitSelection()" class="oit-allowance-check w-4 h-4 rounded border-slate-300 text-indigo-600"><span>a. Un poco debajo de la recomendada</span></span>
+                                <span class="font-mono font-semibold">0%</span>
+                            </label>
+                            <label class="pl-4 flex items-center justify-between text-slate-700 cursor-pointer hover:bg-slate-50 rounded-lg py-1 pr-1">
+                                <span class="inline-flex items-center gap-2"><input type="checkbox" data-oit-label="4b. Iluminación bastante menor" data-oit-value="2" onchange="recalculateOitSelection()" class="oit-allowance-check w-4 h-4 rounded border-slate-300 text-indigo-600"><span>b. Bastante menor que la recomendada</span></span>
+                                <span class="font-mono font-semibold">2%</span>
+                            </label>
+                            <label class="pl-4 flex items-center justify-between text-slate-700 cursor-pointer hover:bg-slate-50 rounded-lg py-1 pr-1">
+                                <span class="inline-flex items-center gap-2"><input type="checkbox" data-oit-label="4c. Iluminación muy inadecuada" data-oit-value="5" onchange="recalculateOitSelection()" class="oit-allowance-check w-4 h-4 rounded border-slate-300 text-indigo-600"><span>c. Muy inadecuada</span></span>
+                                <span class="font-mono font-semibold">5%</span>
+                            </label>
+                        </div>
+
+                        <!-- 5. Condiciones atmosféricas -->
+                        <div class="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <label class="inline-flex items-center gap-2.5 font-semibold cursor-pointer">
+                                <input type="checkbox" id="oit-climate-check" onchange="recalculateOitSelection()" class="w-4 h-4 rounded border-slate-300 text-indigo-600">
+                                <span>5. Condiciones atmosféricas (calor y humedad) - variable</span>
+                            </label>
+                            <div class="inline-flex items-center gap-1.5 pl-6 sm:pl-0">
+                                <input type="number" id="oit-climate-value" min="0" max="100" step="1" value="0"
+                                    oninput="document.getElementById('oit-climate-check').checked = (parseFloat(this.value) || 0) > 0; recalculateOitSelection();"
+                                    class="w-16 px-2 py-1 text-center font-mono text-xs font-bold text-slate-900 bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:border-indigo-500">
+                                <span class="font-mono text-xs font-semibold text-slate-600">% (0 - 100)</span>
+                            </div>
+                        </div>
+
+                        <!-- 6. Atención requerida -->
+                        <div class="px-4 py-2.5 space-y-1.5">
+                            <div class="font-semibold">6. Atención requerida</div>
+                            <label class="pl-4 flex items-center justify-between text-slate-700 cursor-pointer hover:bg-slate-50 rounded-lg py-1 pr-1">
+                                <span class="inline-flex items-center gap-2"><input type="checkbox" data-oit-label="6a. Atención trabajo bastante fino" data-oit-value="0" onchange="recalculateOitSelection()" class="oit-allowance-check w-4 h-4 rounded border-slate-300 text-indigo-600"><span>a. Trabajo bastante fino</span></span>
+                                <span class="font-mono font-semibold">0%</span>
+                            </label>
+                            <label class="pl-4 flex items-center justify-between text-slate-700 cursor-pointer hover:bg-slate-50 rounded-lg py-1 pr-1">
+                                <span class="inline-flex items-center gap-2"><input type="checkbox" data-oit-label="6b. Atención trabajo fino o preciso" data-oit-value="2" onchange="recalculateOitSelection()" class="oit-allowance-check w-4 h-4 rounded border-slate-300 text-indigo-600"><span>b. Trabajo fino o preciso</span></span>
+                                <span class="font-mono font-semibold">2%</span>
+                            </label>
+                            <label class="pl-4 flex items-center justify-between text-slate-700 cursor-pointer hover:bg-slate-50 rounded-lg py-1 pr-1">
+                                <span class="inline-flex items-center gap-2"><input type="checkbox" data-oit-label="6c. Atención trabajo muy fino y muy preciso" data-oit-value="5" onchange="recalculateOitSelection()" class="oit-allowance-check w-4 h-4 rounded border-slate-300 text-indigo-600"><span>c. Trabajo muy fino y muy preciso</span></span>
+                                <span class="font-mono font-semibold">5%</span>
+                            </label>
+                        </div>
+
+                        <!-- 7. Nivel de ruido -->
+                        <div class="px-4 py-2.5 space-y-1.5">
+                            <div class="font-semibold">7. Nivel de ruido</div>
+                            <label class="pl-4 flex items-center justify-between text-slate-700 cursor-pointer hover:bg-slate-50 rounded-lg py-1 pr-1">
+                                <span class="inline-flex items-center gap-2"><input type="checkbox" data-oit-label="7a. Ruido continuo" data-oit-value="0" onchange="recalculateOitSelection()" class="oit-allowance-check w-4 h-4 rounded border-slate-300 text-indigo-600"><span>a. Continuo</span></span>
+                                <span class="font-mono font-semibold">0%</span>
+                            </label>
+                            <label class="pl-4 flex items-center justify-between text-slate-700 cursor-pointer hover:bg-slate-50 rounded-lg py-1 pr-1">
+                                <span class="inline-flex items-center gap-2"><input type="checkbox" data-oit-label="7b. Ruido intermitente - fuerte" data-oit-value="2" onchange="recalculateOitSelection()" class="oit-allowance-check w-4 h-4 rounded border-slate-300 text-indigo-600"><span>b. Intermitente - fuerte</span></span>
+                                <span class="font-mono font-semibold">2%</span>
+                            </label>
+                            <label class="pl-4 flex items-center justify-between text-slate-700 cursor-pointer hover:bg-slate-50 rounded-lg py-1 pr-1">
+                                <span class="inline-flex items-center gap-2"><input type="checkbox" data-oit-label="7c. Ruido intermitente - muy fuerte" data-oit-value="5" onchange="recalculateOitSelection()" class="oit-allowance-check w-4 h-4 rounded border-slate-300 text-indigo-600"><span>c. Intermitente - muy fuerte</span></span>
+                                <span class="font-mono font-semibold">5%</span>
+                            </label>
+                            <label class="pl-4 flex items-center justify-between text-slate-700 cursor-pointer hover:bg-slate-50 rounded-lg py-1 pr-1">
+                                <span class="inline-flex items-center gap-2"><input type="checkbox" data-oit-label="7d. Ruido de tono alto - fuerte" data-oit-value="5" onchange="recalculateOitSelection()" class="oit-allowance-check w-4 h-4 rounded border-slate-300 text-indigo-600"><span>d. De tono alto - fuerte</span></span>
+                                <span class="font-mono font-semibold">5%</span>
+                            </label>
+                        </div>
+
+                        <!-- 8. Estrés mental -->
+                        <div class="px-4 py-2.5 space-y-1.5">
+                            <div class="font-semibold">8. Estrés mental</div>
+                            <label class="pl-4 flex items-center justify-between text-slate-700 cursor-pointer hover:bg-slate-50 rounded-lg py-1 pr-1">
+                                <span class="inline-flex items-center gap-2"><input type="checkbox" data-oit-label="8a. Estrés proceso bastante complejo" data-oit-value="1" onchange="recalculateOitSelection()" class="oit-allowance-check w-4 h-4 rounded border-slate-300 text-indigo-600"><span>a. Proceso bastante complejo</span></span>
+                                <span class="font-mono font-semibold">1%</span>
+                            </label>
+                            <label class="pl-4 flex items-center justify-between text-slate-700 cursor-pointer hover:bg-slate-50 rounded-lg py-1 pr-1">
+                                <span class="inline-flex items-center gap-2"><input type="checkbox" data-oit-label="8b. Estrés atención compleja o amplia" data-oit-value="4" onchange="recalculateOitSelection()" class="oit-allowance-check w-4 h-4 rounded border-slate-300 text-indigo-600"><span>b. Atención compleja o amplia</span></span>
+                                <span class="font-mono font-semibold">4%</span>
+                            </label>
+                            <label class="pl-4 flex items-center justify-between text-slate-700 cursor-pointer hover:bg-slate-50 rounded-lg py-1 pr-1">
+                                <span class="inline-flex items-center gap-2"><input type="checkbox" data-oit-label="8c. Estrés muy compleja" data-oit-value="8" onchange="recalculateOitSelection()" class="oit-allowance-check w-4 h-4 rounded border-slate-300 text-indigo-600"><span>c. Muy compleja</span></span>
+                                <span class="font-mono font-semibold">8%</span>
+                            </label>
+                        </div>
+
+                        <!-- 9. Monotonía -->
+                        <div class="px-4 py-2.5 space-y-1.5">
+                            <div class="font-semibold">9. Monotonía</div>
+                            <label class="pl-4 flex items-center justify-between text-slate-700 cursor-pointer hover:bg-slate-50 rounded-lg py-1 pr-1">
+                                <span class="inline-flex items-center gap-2"><input type="checkbox" data-oit-label="9a. Monotonía nivel bajo" data-oit-value="0" onchange="recalculateOitSelection()" class="oit-allowance-check w-4 h-4 rounded border-slate-300 text-indigo-600"><span>a. Nivel bajo</span></span>
+                                <span class="font-mono font-semibold">0%</span>
+                            </label>
+                            <label class="pl-4 flex items-center justify-between text-slate-700 cursor-pointer hover:bg-slate-50 rounded-lg py-1 pr-1">
+                                <span class="inline-flex items-center gap-2"><input type="checkbox" data-oit-label="9b. Monotonía nivel medio" data-oit-value="1" onchange="recalculateOitSelection()" class="oit-allowance-check w-4 h-4 rounded border-slate-300 text-indigo-600"><span>b. Nivel medio</span></span>
+                                <span class="font-mono font-semibold">1%</span>
+                            </label>
+                            <label class="pl-4 flex items-center justify-between text-slate-700 cursor-pointer hover:bg-slate-50 rounded-lg py-1 pr-1">
+                                <span class="inline-flex items-center gap-2"><input type="checkbox" data-oit-label="9c. Monotonía nivel alto" data-oit-value="4" onchange="recalculateOitSelection()" class="oit-allowance-check w-4 h-4 rounded border-slate-300 text-indigo-600"><span>c. Nivel alto</span></span>
+                                <span class="font-mono font-semibold">4%</span>
+                            </label>
+                        </div>
+
+                        <!-- 10. Tedio -->
+                        <div class="px-4 py-2.5 space-y-1.5">
+                            <div class="font-semibold">10. Tedio</div>
+                            <label class="pl-4 flex items-center justify-between text-slate-700 cursor-pointer hover:bg-slate-50 rounded-lg py-1 pr-1">
+                                <span class="inline-flex items-center gap-2"><input type="checkbox" data-oit-label="10a. Tedio algo tedioso" data-oit-value="0" onchange="recalculateOitSelection()" class="oit-allowance-check w-4 h-4 rounded border-slate-300 text-indigo-600"><span>a. Algo tedioso</span></span>
+                                <span class="font-mono font-semibold">0%</span>
+                            </label>
+                            <label class="pl-4 flex items-center justify-between text-slate-700 cursor-pointer hover:bg-slate-50 rounded-lg py-1 pr-1">
+                                <span class="inline-flex items-center gap-2"><input type="checkbox" data-oit-label="10b. Tedio tedioso" data-oit-value="2" onchange="recalculateOitSelection()" class="oit-allowance-check w-4 h-4 rounded border-slate-300 text-indigo-600"><span>b. Tedioso</span></span>
+                                <span class="font-mono font-semibold">2%</span>
+                            </label>
+                            <label class="pl-4 flex items-center justify-between text-slate-700 cursor-pointer hover:bg-slate-50 rounded-lg py-1 pr-1">
+                                <span class="inline-flex items-center gap-2"><input type="checkbox" data-oit-label="10c. Tedio muy tedioso" data-oit-value="5" onchange="recalculateOitSelection()" class="oit-allowance-check w-4 h-4 rounded border-slate-300 text-indigo-600"><span>c. Muy tedioso</span></span>
+                                <span class="font-mono font-semibold">5%</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-4 border-t border-slate-100 bg-slate-50/50 flex flex-wrap justify-between items-center gap-2 text-xs text-slate-500">
+                <button type="button" onclick="clearOitSelection()" class="px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-600 font-semibold hover:bg-slate-100 transition-colors">
+                    Limpiar selección
+                </button>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="closeAllowancesModal()" class="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 font-semibold hover:bg-slate-100 transition-colors">
+                        Cancelar
+                    </button>
+                    <button type="button" onclick="applySelectedOitAllowances()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700 shadow-xs transition-all">
+                        <i data-lucide="check" class="w-4 h-4"></i>
+                        <span>Agregar al Recuadro (<span id="oit-btn-sum">0%</span>)</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notificación Toast -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-lg flex items-center gap-2.5 text-sm font-medium">
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+            <span id="toast-message">Acción completada</span>
+        </div>
+    </div>
+
+    <script>
+        // Inicializar iconos Lucide
+        lucide.createIcons();
+
+        // --- VARIABLES DE ESTADO DEL CRONÓMETRO ---
+        let isRunning = false;
+        let startTime = 0;
+        let elapsedTime = 0;
+        let lastLapTime = 0;
+        let animationFrameId = null;
+        let laps = [];
+        let sheetActivities = [];
+        let activeTargetActivityId = null; // ID de actividad en Matriz cuando se están tomando muestras faltantes
+        let selectedOitActivityId = null; // ID de actividad seleccionada en el modal de Suplementos OIT
+        let currentUnit = 'standard'; // 'standard' | 'decimal'
+
+        // --- REFERENCIAS AL DOM ---
+        const mainDisplay = document.getElementById('main-display');
+        const secondaryDisplay = document.getElementById('secondary-display');
+        const currentLapDisplay = document.getElementById('current-lap-display');
+        const currentLapNum = document.getElementById('current-lap-num');
+        const statusDot = document.getElementById('status-dot');
+        const statusText = document.getElementById('status-text');
+        const complementaryBanner = document.getElementById('complementary-banner');
+        const complementaryBannerText = document.getElementById('complementary-banner-text');
+        
+        const btnStartPause = document.getElementById('btn-start-pause');
+        const iconStartPause = document.getElementById('icon-start-pause');
+        const textStartPause = document.getElementById('text-start-pause');
+        const btnReset = document.getElementById('btn-reset');
+        const btnLap = document.getElementById('btn-lap');
+        const btnSendToMatrix = document.getElementById('btn-send-to-matrix');
+        const btnExport = document.getElementById('btn-export');
+        const btnSaveStudy = document.getElementById('btn-save-study');
+        const savedCountBadge = document.getElementById('saved-count-badge');
+        const historyModal = document.getElementById('history-modal');
+        const savedStudiesList = document.getElementById('saved-studies-list');
+        const newTakeModal = document.getElementById('new-take-modal');
+        const ratingScaleModal = document.getElementById('rating-scale-modal');
+        const allowancesOitModal = document.getElementById('allowances-oit-modal');
+        const viewStopwatch = document.getElementById('view-stopwatch');
+        const viewMatrix = document.getElementById('view-matrix');
+        const viewStandard = document.getElementById('view-standard');
+        const viewCapacity = document.getElementById('view-capacity');
+        const tabStopwatch = document.getElementById('tab-stopwatch');
+        const tabMatrix = document.getElementById('tab-matrix');
+        const tabStandard = document.getElementById('tab-standard');
+        const tabCapacity = document.getElementById('tab-capacity');
+        const matrixBadge = document.getElementById('matrix-badge');
+        const studySheetThead = document.getElementById('study-sheet-thead');
+        const studySheetBody = document.getElementById('study-sheet-body');
+        const sheetEmptyState = document.getElementById('sheet-empty-state');
+        const sheetActivityCount = document.getElementById('sheet-activity-count');
+        const btnClearSheet = document.getElementById('btn-clear-sheet');
+        const standardTimeBody = document.getElementById('standard-time-body');
+        const standardTimeFoot = document.getElementById('standard-time-foot');
+        const standardEmptyState = document.getElementById('standard-empty-state');
+        const btnExportStandard = document.getElementById('btn-export-standard');
+        const capacityTableBody = document.getElementById('capacity-table-body');
+        const capacityTableFoot = document.getElementById('capacity-table-foot');
+        const capacityEmptyState = document.getElementById('capacity-empty-state');
+        const btnExportCapacity = document.getElementById('btn-export-capacity');
+        
+        const lapsTableBody = document.getElementById('laps-table-body');
+        const emptyState = document.getElementById('empty-state');
+        const STORAGE_KEY = 'chronolean_saved_studies_v1';
+
+        // --- CAMBIO DE VENTANA (CRONÓMETRO / MATRIZ / TIEMPO ESTÁNDAR / CAPACIDAD) ---
+        function switchView(view) {
+            const activeTabClass = 'inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white text-slate-900 shadow-sm relative';
+            const inactiveTabClass = 'inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900 relative';
+
+            viewStopwatch.classList.add('hidden');
+            viewStopwatch.classList.remove('grid');
+            viewMatrix.classList.add('hidden');
+            viewStandard.classList.add('hidden');
+            viewCapacity.classList.add('hidden');
+
+            tabStopwatch.className = inactiveTabClass;
+            tabMatrix.className = inactiveTabClass;
+            tabStandard.className = inactiveTabClass;
+            tabCapacity.className = inactiveTabClass;
+
+            if (view === 'matrix') {
+                viewMatrix.classList.remove('hidden');
+                tabMatrix.className = activeTabClass;
+            } else if (view === 'standard') {
+                viewStandard.classList.remove('hidden');
+                tabStandard.className = activeTabClass;
+                renderStandardTimeSheet();
+            } else if (view === 'capacity') {
+                viewCapacity.classList.remove('hidden');
+                tabCapacity.className = activeTabClass;
+                renderCapacitySheet();
+            } else {
+                viewStopwatch.classList.remove('hidden');
+                viewStopwatch.classList.add('grid');
+                tabStopwatch.className = activeTabClass;
+            }
+            lucide.createIcons();
+        }
+
+        function updateComplementaryBanner() {
+            if (!activeTargetActivityId) {
+                complementaryBanner.classList.add('hidden');
+                return;
+            }
+            const targetAct = sheetActivities.find(a => a.id === activeTargetActivityId);
+            if (!targetAct) {
+                activeTargetActivityId = null;
+                complementaryBanner.classList.add('hidden');
+                return;
+            }
+
+            const existingCount = targetAct.observations.length;
+            const nOpt = getActivityOptimalN(targetAct);
+            const totalNow = existingCount + laps.length;
+            const missingNow = typeof nOpt === 'number' ? Math.max(0, nOpt - totalNow) : 0;
+
+            complementaryBanner.classList.remove('hidden');
+            if (typeof nOpt === 'number') {
+                complementaryBannerText.innerHTML = missingNow > 0
+                    ? `<strong>Completando muestra (n = ${nOpt}):</strong> ya tienes ${existingCount} preliminares + ${laps.length} nuevas (faltan <strong>${missingNow}</strong>). Presiona <strong>-&gt; A Matriz</strong> al terminar.`
+                    : `<strong>Muestra completada (${totalNow}/${nOpt}):</strong> presiona <strong>-&gt; A Matriz</strong> para anexar las tomas a la fila.`;
+            } else {
+                complementaryBannerText.innerHTML = `<strong>Agregando tomas a la actividad:</strong> ${existingCount} previas + ${laps.length} nuevas. Presiona <strong>-&gt; A Matriz</strong> para guardarlas.`;
+            }
+        }
+
+        function cancelComplementaryTake() {
+            activeTargetActivityId = null;
+            updateComplementaryBanner();
+            currentLapNum.textContent = laps.length + 1;
+            showToast('Modo de toma complementaria desactivado');
+        }
+
+        // --- FORMATEO DE TIEMPO ---
+        function formatStandard(ms, withHtml = false) {
+            const totalSeconds = Math.floor(ms / 1000);
+            const minutes = Math.floor(totalSeconds / 60);
+            const seconds = totalSeconds % 60;
+            const centiseconds = Math.floor((ms % 1000) / 10);
+
+            const mm = String(minutes).padStart(2, '0');
+            const ss = String(seconds).padStart(2, '0');
+            const cc = String(centiseconds).padStart(2, '0');
+
+            if (withHtml) {
+                return `${mm}:${ss}<span class="text-3xl sm:text-5xl text-slate-400">.${cc}</span>`;
+            }
+            return `${mm}:${ss}.${cc}`;
+        }
+
+        function formatDecimalMinutes(ms, includeUnit = true) {
+            const decimalMinutes = ms / 60000;
+            const formatted = decimalMinutes.toFixed(3);
+            return includeUnit ? `${formatted} min` : formatted;
+        }
+
+        // --- ACTUALIZACIÓN DE PANTALLA ---
+        function updateDisplay() {
+            const currentTotal = isRunning ? (performance.now() - startTime + elapsedTime) : elapsedTime;
+            const currentLap = currentTotal - lastLapTime;
+
+            if (currentUnit === 'standard') {
+                mainDisplay.innerHTML = formatStandard(currentTotal, true);
+                secondaryDisplay.textContent = formatDecimalMinutes(currentTotal, true);
+                currentLapDisplay.textContent = formatStandard(currentLap, false);
+            } else {
+                const dm = (currentTotal / 60000).toFixed(3);
+                const [intPart, decPart] = dm.split('.');
+                mainDisplay.innerHTML = `${intPart}<span class="text-3xl sm:text-5xl text-slate-400">.${decPart}</span> <span class="text-xl sm:text-2xl font-sans text-slate-400 font-medium">min</span>`;
+                secondaryDisplay.textContent = formatStandard(currentTotal, false);
+                currentLapDisplay.textContent = formatDecimalMinutes(currentLap, true);
+            }
+
+            if (isRunning) {
+                animationFrameId = requestAnimationFrame(updateDisplay);
+            }
+        }
+
+        // --- CONTROLES DEL CRONÓMETRO ---
+        function toggleTimer() {
+            if (!isRunning) {
+                // Iniciar o continuar
+                isRunning = true;
+                startTime = performance.now();
+                animationFrameId = requestAnimationFrame(updateDisplay);
+
+                btnStartPause.classList.remove('bg-blue-600', 'hover:bg-blue-700', 'shadow-blue-600/20');
+                btnStartPause.classList.add('bg-amber-500', 'hover:bg-amber-600', 'shadow-amber-500/20');
+                textStartPause.textContent = 'Pausar';
+                iconStartPause.setAttribute('data-lucide', 'pause');
+
+                statusDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse transition-colors';
+                statusText.textContent = 'Cronometrando en curso';
+                statusText.className = 'text-xs font-semibold uppercase tracking-widest text-emerald-600';
+
+                btnReset.disabled = false;
+                btnLap.disabled = false;
+            } else {
+                // Pausar
+                isRunning = false;
+                cancelAnimationFrame(animationFrameId);
+                elapsedTime += performance.now() - startTime;
+
+                btnStartPause.classList.remove('bg-amber-500', 'hover:bg-amber-600', 'shadow-amber-500/20');
+                btnStartPause.classList.add('bg-blue-600', 'hover:bg-blue-700', 'shadow-blue-600/20');
+                textStartPause.textContent = 'Continuar';
+                iconStartPause.setAttribute('data-lucide', 'play');
+
+                statusDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 transition-colors';
+                statusText.textContent = 'En pausa';
+                statusText.className = 'text-xs font-semibold uppercase tracking-widest text-amber-600';
+
+                btnLap.disabled = true;
+            }
+            lucide.createIcons();
+        }
+
+        function resetTimer() {
+            isRunning = false;
+            cancelAnimationFrame(animationFrameId);
+            startTime = 0;
+            elapsedTime = 0;
+            lastLapTime = 0;
+            laps = [];
+
+            btnStartPause.classList.remove('bg-amber-500', 'hover:bg-amber-600', 'shadow-amber-500/20');
+            btnStartPause.classList.add('bg-blue-600', 'hover:bg-blue-700', 'shadow-blue-600/20');
+            textStartPause.textContent = 'Iniciar';
+            iconStartPause.setAttribute('data-lucide', 'play');
+
+            statusDot.className = 'w-2.5 h-2.5 rounded-full bg-slate-300 transition-colors';
+            statusText.textContent = 'Listo para iniciar';
+            statusText.className = 'text-xs font-semibold uppercase tracking-widest text-slate-400';
+
+            btnReset.disabled = true;
+            btnLap.disabled = true;
+            btnSendToMatrix.disabled = true;
+            btnExport.disabled = true;
+            currentLapNum.textContent = '1';
+
+            lucide.createIcons();
+            updateDisplay();
+            renderLaps();
+            updateStats();
+        }
+
+        function recordLap() {
+            if (!isRunning) return;
+
+            const currentTotal = performance.now() - startTime + elapsedTime;
+            const lapDuration = currentTotal - lastLapTime;
+            lastLapTime = currentTotal;
+
+            laps.unshift({
+                id: laps.length + 1,
+                lapTimeMs: lapDuration,
+                totalTimeMs: currentTotal
+            });
+
+            const targetAct = activeTargetActivityId ? sheetActivities.find(a => a.id === activeTargetActivityId) : null;
+            const baseOffset = targetAct ? targetAct.observations.length : 0;
+            currentLapNum.textContent = baseOffset + laps.length + 1;
+            btnSendToMatrix.disabled = false;
+            btnExport.disabled = false;
+
+            renderLaps();
+            updateStats();
+            updateComplementaryBanner();
+        }
+
+        function deleteLap(id) {
+            laps = laps.filter(lap => lap.id !== id);
+            const total = laps.length;
+            laps.forEach((lap, index) => {
+                lap.id = total - index;
+            });
+            const targetAct = activeTargetActivityId ? sheetActivities.find(a => a.id === activeTargetActivityId) : null;
+            const baseOffset = targetAct ? targetAct.observations.length : 0;
+            currentLapNum.textContent = baseOffset + laps.length + 1;
+            if (laps.length === 0) {
+                btnSendToMatrix.disabled = true;
+                btnExport.disabled = true;
+            }
+            
+            renderLaps();
+            updateStats();
+            updateComplementaryBanner();
+            showToast('Lectura eliminada del cálculo');
+        }
+
+        // Helper para archivar o anexar las lecturas actuales en la Matriz
+        function archiveCurrentLapsToMatrix() {
+            if (laps.length === 0) return false;
+
+            const orderedLaps = [...laps].reverse();
+            const observationsSec = orderedLaps.map(l => Number((l.lapTimeMs / 1000).toFixed(2)));
+            const prevOperation = document.getElementById('operation-name').value.trim() || 'Operación';
+            const prevStationOrOperator = document.getElementById('operator-name').value.trim() || '';
+            const prevDesc = document.getElementById('element-description').value.trim() || prevOperation;
+            const prevV = parseFloat(document.getElementById('rating-factor').value) || 1.0;
+            const prevF = parseInt(document.getElementById('frequency-factor').value, 10) || 1;
+
+            // Si estamos tomando muestras faltantes para una actividad existente, las anexamos a esa misma fila
+            if (activeTargetActivityId) {
+                const targetAct = sheetActivities.find(a => a.id === activeTargetActivityId);
+                if (targetAct) {
+                    targetAct.observations.push(...observationsSec);
+                    targetAct.operation = prevOperation;
+                    targetAct.station = prevStationOrOperator;
+                    targetAct.operator = prevStationOrOperator;
+                    targetAct.description = prevDesc;
+                    targetAct.rating = prevV;
+                    targetAct.frequency = prevF;
+                    activeTargetActivityId = null;
+                    updateComplementaryBanner();
+                    return true;
+                }
+                activeTargetActivityId = null;
+                updateComplementaryBanner();
+            }
+
+            // Si no, creamos la fila de observaciones preliminares en la Matriz
+            // y fijamos el tamaño de muestra óptimo (n) calculado únicamente con estas preliminares
+            const initialOptimalN = calculateOptimalSampleSize(observationsSec);
+            sheetActivities.push({
+                id: Date.now().toString() + '-' + Math.random().toString(36).slice(2, 6),
+                actNumber: sheetActivities.length + 1,
+                operation: prevOperation,
+                station: prevStationOrOperator,
+                description: prevDesc,
+                operator: prevStationOrOperator,
+                rating: prevV,
+                observations: observationsSec,
+                preliminaryCount: observationsSec.length,
+                fixedOptimalN: typeof initialOptimalN === 'number' ? initialOptimalN : null,
+                frequency: prevF,
+                allowancePercent: 0,
+                homologation: 1
+            });
+
+            return true;
+        }
+
+        // Inicia desde la Matriz la toma de observaciones faltantes para alcanzar n
+        function startComplementaryTake(activityId) {
+            const act = sheetActivities.find(a => a.id === activityId);
+            if (!act) return;
+
+            if (laps.length > 0) {
+                showToast('Envía o limpia primero los ciclos pendientes en el cronómetro');
+                switchView('stopwatch');
+                return;
+            }
+
+            if (isRunning) {
+                isRunning = false;
+                cancelAnimationFrame(animationFrameId);
+            }
+
+            startTime = 0;
+            elapsedTime = 0;
+            lastLapTime = 0;
+            laps = [];
+            activeTargetActivityId = act.id;
+
+            document.getElementById('operation-name').value = act.operation || '';
+            document.getElementById('operator-name').value = act.operator || act.station || '';
+            document.getElementById('element-description').value = act.description || '';
+            document.getElementById('rating-factor').value = act.rating || 1.0;
+            document.getElementById('frequency-factor').value = act.frequency || 1;
+
+            btnStartPause.classList.remove('bg-amber-500', 'hover:bg-amber-600', 'shadow-amber-500/20');
+            btnStartPause.classList.add('bg-blue-600', 'hover:bg-blue-700', 'shadow-blue-600/20');
+            textStartPause.textContent = 'Iniciar';
+            iconStartPause.setAttribute('data-lucide', 'play');
+
+            const nOpt = getActivityOptimalN(act);
+            const missing = typeof nOpt === 'number' ? Math.max(0, nOpt - act.observations.length) : 0;
+
+            statusDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500 transition-colors';
+            statusText.textContent = missing > 0 ? `Faltan ${missing} tomas para completar n = ${nOpt}` : 'Listo para tomas adicionales';
+            statusText.className = 'text-xs font-semibold uppercase tracking-widest text-amber-600';
+
+            btnReset.disabled = true;
+            btnLap.disabled = true;
+            btnSendToMatrix.disabled = true;
+            btnExport.disabled = true;
+            currentLapNum.textContent = act.observations.length + 1;
+
+            switchView('stopwatch');
+            updateDisplay();
+            renderLaps();
+            updateStats();
+            updateComplementaryBanner();
+            showToast(missing > 0 ? `Toma las ${missing} muestras faltantes (n = ${nOpt})` : 'Listo para registrar tomas adicionales');
+        }
+
+        // Botón flecha (->) en cronómetro: pasa tiempos a la Matriz sin iniciar Nueva Toma
+        function sendCurrentLapsToMatrix() {
+            if (laps.length === 0) {
+                showToast('No hay tiempos registrados para enviar a la matriz');
+                return;
+            }
+
+            const movedCount = laps.length;
+            const wasComplementing = Boolean(activeTargetActivityId);
+            archiveCurrentLapsToMatrix();
+
+            // Limpiar ciclos enviados y reiniciar acumulador de ciclo actual sin perder la operación/estación
+            if (isRunning) {
+                isRunning = false;
+                cancelAnimationFrame(animationFrameId);
+                btnStartPause.classList.remove('bg-amber-500', 'hover:bg-amber-600', 'shadow-amber-500/20');
+                btnStartPause.classList.add('bg-blue-600', 'hover:bg-blue-700', 'shadow-blue-600/20');
+                textStartPause.textContent = 'Iniciar';
+                iconStartPause.setAttribute('data-lucide', 'play');
+
+                statusDot.className = 'w-2.5 h-2.5 rounded-full bg-slate-300 transition-colors';
+                statusText.textContent = 'Listo para iniciar';
+                statusText.className = 'text-xs font-semibold uppercase tracking-widest text-slate-400';
+            }
+
+            startTime = 0;
+            elapsedTime = 0;
+            lastLapTime = 0;
+            laps = [];
+
+            btnReset.disabled = true;
+            btnLap.disabled = true;
+            btnSendToMatrix.disabled = true;
+            btnExport.disabled = true;
+            currentLapNum.textContent = '1';
+
+            lucide.createIcons();
+            updateDisplay();
+            renderLaps();
+            updateStats();
+            renderStudySheet();
+            if (wasComplementing) {
+                switchView('matrix');
+                showToast(`${movedCount} ${movedCount === 1 ? 'toma faltante agregada' : 'tomas faltantes agregadas'} a la fila`);
+            } else {
+                showToast(`${movedCount} ${movedCount === 1 ? 'tiempo enviado' : 'tiempos enviados'} a la Matriz (->)`);
+            }
+        }
+
+        // --- CÁLCULO DEL TAMAÑO DE MUESTRA ÓPTIMO (n) ---
+        // Fórmula: n = ((40 * sqrt(n' * sum(x^2) - (sum(x))^2)) / sum(x))^2
+        // Se calcula únicamente una vez con las observaciones preliminares (n'),
+        // sin recalcularse si se añaden tomas faltantes o si sobran/se eliminan tomas.
+        function calculateOptimalSampleSize(observations) {
+            const nPrime = observations.length;
+            if (nPrime < 2) return '-';
+
+            const sumX = observations.reduce((acc, x) => acc + x, 0);
+            if (sumX <= 0) return '-';
+
+            const sumX2 = observations.reduce((acc, x) => acc + (x * x), 0);
+            const discriminant = (nPrime * sumX2) - (sumX * sumX);
+            if (discriminant <= 0) return 1;
+
+            const nCalculated = Math.pow((40 * Math.sqrt(discriminant)) / sumX, 2);
+            return Math.max(1, Math.ceil(nCalculated));
+        }
+
+        // Devuelve el n fijado de las tomas preliminares iniciales
+        function getActivityOptimalN(act) {
+            if (typeof act.fixedOptimalN === 'number') {
+                return act.fixedOptimalN;
+            }
+            const baseCount = typeof act.preliminaryCount === 'number' ? act.preliminaryCount : act.observations.length;
+            const preliminaryObs = act.observations.slice(0, baseCount);
+            const calculated = calculateOptimalSampleSize(preliminaryObs);
+            if (typeof calculated === 'number') {
+                act.preliminaryCount = preliminaryObs.length;
+                act.fixedOptimalN = calculated;
+            }
+            return calculated;
+        }
+
+        // --- GESTIÓN DE GUARDADO Y CARGA (LOCALSTORAGE) ---
+        function getSavedStudies() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                return raw ? JSON.parse(raw) : [];
+            } catch (e) {
+                console.error('Error leyendo localStorage:', e);
+                return [];
+            }
+        }
+
+        function updateSavedBadge() {
+            const studies = getSavedStudies();
+            if (!savedCountBadge) return;
+            if (studies.length > 0) {
+                savedCountBadge.textContent = studies.length;
+                savedCountBadge.classList.remove('hidden');
+            } else {
+                savedCountBadge.classList.add('hidden');
+            }
+        }
+
+        function saveStudy() {
+            if (laps.length === 0 && sheetActivities.length === 0) {
+                showToast('Registra al menos un ciclo o una actividad en la matriz antes de guardar');
+                return;
+            }
+
+            const operation = document.getElementById('operation-name').value.trim() || 'Operación sin nombre';
+            const operator = document.getElementById('operator-name').value.trim() || 'Sin asignar';
+            const elementDescription = document.getElementById('element-description').value.trim() || '';
+            const ratingFactor = document.getElementById('rating-factor').value || '1.0';
+            const frequencyFactor = document.getElementById('frequency-factor').value || '1';
+            const totalRecordedMs = laps.length > 0 ? laps[0].totalTimeMs : 0;
+
+            const newStudy = {
+                id: Date.now().toString(),
+                operation,
+                operator,
+                elementDescription,
+                ratingFactor,
+                frequencyFactor,
+                unit: currentUnit,
+                savedAt: new Date().toLocaleString('es-ES', { 
+                    day: '2-digit', month: '2-digit', year: 'numeric', 
+                    hour: '2-digit', minute: '2-digit' 
+                }),
+                elapsedTime: totalRecordedMs,
+                lastLapTime: totalRecordedMs,
+                laps: JSON.parse(JSON.stringify(laps)),
+                sheetActivities: JSON.parse(JSON.stringify(sheetActivities))
+            };
+
+            const studies = getSavedStudies();
+            studies.unshift(newStudy);
+            
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(studies));
+                updateSavedBadge();
+                showToast(`Estudio "${operation}" guardado en memoria`);
+            } catch (e) {
+                showToast('Error al guardar en la memoria del navegador');
+            }
+        }
+
+        function exportAllStudiesBackup() {
+            const studies = getSavedStudies();
+            if (studies.length === 0) {
+                showToast('No hay estudios guardados para respaldar');
+                return;
+            }
+            const blob = new Blob([JSON.stringify(studies, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `Memoria_ChronoLean_${new Date().toISOString().slice(0, 10)}.json`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showToast('Respaldo JSON descargado');
+        }
+
+        function importStudiesBackup(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (!Array.isArray(imported)) {
+                        showToast('El archivo JSON no tiene un formato válido');
+                        return;
+                    }
+                    const current = getSavedStudies();
+                    const existingIds = new Set(current.map(s => s.id));
+                    const validNew = imported.filter(s => s && s.id && (Array.isArray(s.laps) || Array.isArray(s.sheetActivities)) && !existingIds.has(s.id));
+                    const merged = [...validNew, ...current];
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+                    updateSavedBadge();
+                    renderSavedStudies();
+                    showToast(`${validNew.length} estudio(s) importado(s) a la memoria`);
+                } catch (err) {
+                    showToast('Error al leer el archivo de respaldo');
+                } finally {
+                    event.target.value = '';
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function openHistoryModal() {
+            if (!historyModal) return;
+            renderSavedStudies();
+            historyModal.classList.remove('hidden');
+            historyModal.classList.add('flex');
+        }
+
+        function closeHistoryModal() {
+            if (!historyModal) return;
+            historyModal.classList.add('hidden');
+            historyModal.classList.remove('flex');
+        }
+
+        function openRatingScaleModal() {
+            if (!ratingScaleModal) return;
+            ratingScaleModal.classList.remove('hidden');
+            ratingScaleModal.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function closeRatingScaleModal() {
+            if (!ratingScaleModal) return;
+            ratingScaleModal.classList.add('hidden');
+            ratingScaleModal.classList.remove('flex');
+        }
+
+        if (ratingScaleModal) {
+            ratingScaleModal.addEventListener('click', (e) => {
+                if (e.target === ratingScaleModal) {
+                    closeRatingScaleModal();
+                }
+            });
+        }
+
+        function openAllowancesModal(activityId = null) {
+            if (!allowancesOitModal) return;
+
+            const selectEl = document.getElementById('oit-activity-select');
+            const boxEl = document.getElementById('oit-target-activity-box');
+
+            if (sheetActivities.length > 0 && selectEl && boxEl) {
+                boxEl.classList.remove('hidden');
+                const chosenId = activityId || selectedOitActivityId || sheetActivities[0].id;
+                selectedOitActivityId = sheetActivities.some(a => a.id === chosenId) ? chosenId : sheetActivities[0].id;
+
+                selectEl.innerHTML = sheetActivities.map((act, index) => {
+                    const currentSup = act.allowancePercent !== undefined ? act.allowancePercent : 0;
+                    return `<option value="${act.id}" ${act.id === selectedOitActivityId ? 'selected' : ''}>Act. ${index + 1}: ${act.operation} — ${act.description} (Actual: ${currentSup}%)</option>`;
+                }).join('');
+            } else if (boxEl) {
+                boxEl.classList.add('hidden');
+                selectedOitActivityId = null;
+            }
+
+            clearOitSelection(true);
+            allowancesOitModal.classList.remove('hidden');
+            allowancesOitModal.classList.add('flex');
+            recalculateOitSelection();
+            lucide.createIcons();
+        }
+
+        function onOitActivityChange(activityId) {
+            selectedOitActivityId = activityId;
+            recalculateOitSelection();
+        }
+
+        function clearOitSelection(silent = false) {
+            document.querySelectorAll('.oit-allowance-check').forEach(cb => {
+                cb.checked = false;
+            });
+            const climateCheck = document.getElementById('oit-climate-check');
+            const climateVal = document.getElementById('oit-climate-value');
+            if (climateCheck) climateCheck.checked = false;
+            if (climateVal) climateVal.value = '0';
+            recalculateOitSelection();
+            if (!silent) {
+                showToast('Selección de suplementos limpiada');
+            }
+        }
+
+        function calculateSelectedOitTotal() {
+            let total = 0;
+            document.querySelectorAll('.oit-allowance-check:checked').forEach(cb => {
+                const val = parseFloat(cb.getAttribute('data-oit-value'));
+                if (!isNaN(val)) {
+                    total += val;
+                }
+            });
+
+            const climateCheck = document.getElementById('oit-climate-check');
+            const climateVal = document.getElementById('oit-climate-value');
+            if (climateCheck && climateCheck.checked && climateVal) {
+                const cVal = Math.max(0, Math.min(100, parseFloat(climateVal.value) || 0));
+                total += cVal;
+            }
+
+            return Number(total.toFixed(2));
+        }
+
+        function recalculateOitSelection() {
+            const sum = calculateSelectedOitTotal();
+            const sumDisplay = document.getElementById('oit-selected-sum-display');
+            const btnSum = document.getElementById('oit-btn-sum');
+            if (sumDisplay) sumDisplay.textContent = `${sum}%`;
+            if (btnSum) btnSum.textContent = `${sum}%`;
+        }
+
+        function applySelectedOitAllowances() {
+            const addedSum = calculateSelectedOitTotal();
+            if (addedSum <= 0) {
+                showToast('Selecciona al menos un suplemento con porcentaje mayor a 0%');
+                return;
+            }
+
+            if (sheetActivities.length === 0) {
+                showToast(`Suma seleccionada: ${addedSum}% (agrega una actividad en la Matriz para aplicarlo)`);
+                closeAllowancesModal();
+                return;
+            }
+
+            const targetId = selectedOitActivityId || sheetActivities[0].id;
+            const targetAct = sheetActivities.find(a => a.id === targetId);
+            if (!targetAct) return;
+
+            const currentAllowance = parseFloat(targetAct.allowancePercent);
+            const baseAllowance = isNaN(currentAllowance) ? 0 : currentAllowance;
+            targetAct.allowancePercent = Number((baseAllowance + addedSum).toFixed(2));
+
+            closeAllowancesModal();
+            renderStandardTimeSheet();
+            showToast(`Se sumó +${addedSum}% a Suplemen (Total: ${targetAct.allowancePercent}%)`);
+        }
+
+        function closeAllowancesModal() {
+            if (!allowancesOitModal) return;
+            allowancesOitModal.classList.add('hidden');
+            allowancesOitModal.classList.remove('flex');
+        }
+
+        if (allowancesOitModal) {
+            allowancesOitModal.addEventListener('click', (e) => {
+                if (e.target === allowancesOitModal) {
+                    closeAllowancesModal();
+                }
+            });
+        }
+
+        function renderSavedStudies() {
+            const studies = getSavedStudies();
+
+            if (studies.length === 0) {
+                savedStudiesList.innerHTML = `
+                    <div class="py-12 text-center">
+                        <div class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-slate-100 text-slate-400 mb-3">
+                            <i data-lucide="folder-x" class="w-6 h-6"></i>
+                        </div>
+                        <p class="text-slate-600 font-medium text-sm">No hay estudios guardados</p>
+                        <p class="text-slate-400 text-xs mt-1 max-w-xs mx-auto">Toma algunas lecturas en el cronómetro y presiona el botón "Guardar" en la barra superior.</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            savedStudiesList.innerHTML = studies.map(study => {
+                const count = study.laps.length;
+                const matrixCount = Array.isArray(study.sheetActivities) ? study.sheetActivities.length : 0;
+                const sum = study.laps.reduce((acc, l) => acc + l.lapTimeMs, 0);
+                const avg = count > 0 ? sum / count : 0;
+                const formattedAvg = currentUnit === 'standard' 
+                    ? formatStandard(avg) 
+                    : formatDecimalMinutes(avg, true);
+
+                return `
+                    <div class="p-4 rounded-2xl border border-slate-200 hover:border-blue-300 bg-white hover:bg-blue-50/20 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div class="space-y-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h4 class="font-bold text-slate-800 text-sm">${study.operation}</h4>
+                                <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-mono text-[11px] font-semibold">
+                                    ${count} ${count === 1 ? 'ciclo' : 'ciclos'}
+                                </span>
+                                ${matrixCount > 0 ? `<span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-mono text-[11px] font-semibold">${matrixCount} act. matriz</span>` : ''}
+                            </div>
+                            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                                <span class="inline-flex items-center gap-1">
+                                    <i data-lucide="user" class="w-3.5 h-3.5 text-slate-400"></i>
+                                    ${study.operator}
+                                </span>
+                                <span class="inline-flex items-center gap-1">
+                                    <i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-400"></i>
+                                    ${study.savedAt}
+                                </span>
+                                <span class="inline-flex items-center gap-1 font-mono text-blue-600 font-medium">
+                                    <i data-lucide="activity" class="w-3.5 h-3.5"></i>
+                                    Prom: ${formattedAvg}
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2 self-end sm:self-center shrink-0">
+                            <button onclick="deleteSavedStudy('${study.id}')" title="Eliminar estudio"
+                                class="p-2 rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="loadStudy('${study.id}')"
+                                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 shadow-xs transition-all">
+                                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                                <span>Cargar</span>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function loadStudy(id) {
+            const studies = getSavedStudies();
+            const study = studies.find(s => s.id === id);
+            if (!study) return;
+
+            if (isRunning) {
+                isRunning = false;
+                cancelAnimationFrame(animationFrameId);
+            }
+
+            activeTargetActivityId = null;
+            updateComplementaryBanner();
+
+            document.getElementById('operation-name').value = study.operation || '';
+            document.getElementById('operator-name').value = study.operator || '';
+            if (study.elementDescription !== undefined) {
+                document.getElementById('element-description').value = study.elementDescription;
+            }
+            if (study.ratingFactor !== undefined) {
+                document.getElementById('rating-factor').value = study.ratingFactor;
+            }
+            if (study.frequencyFactor !== undefined) {
+                document.getElementById('frequency-factor').value = study.frequencyFactor;
+            }
+            if (study.unit === 'standard' || study.unit === 'decimal') {
+                setUnit(study.unit);
+            }
+
+            laps = Array.isArray(study.laps) ? JSON.parse(JSON.stringify(study.laps)) : [];
+            sheetActivities = Array.isArray(study.sheetActivities) ? JSON.parse(JSON.stringify(study.sheetActivities)) : [];
+            elapsedTime = study.elapsedTime || (laps.length > 0 ? laps[0].totalTimeMs : 0);
+            lastLapTime = study.lastLapTime || elapsedTime;
+
+            btnStartPause.classList.remove('bg-amber-500', 'hover:bg-amber-600', 'shadow-amber-500/20');
+            btnStartPause.classList.add('bg-blue-600', 'hover:bg-blue-700', 'shadow-blue-600/20');
+            textStartPause.textContent = elapsedTime > 0 ? 'Continuar' : 'Iniciar';
+            iconStartPause.setAttribute('data-lucide', 'play');
+
+            statusDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 transition-colors';
+            statusText.textContent = 'Estudio cargado (Pausado)';
+            statusText.className = 'text-xs font-semibold uppercase tracking-widest text-amber-600';
+
+            btnReset.disabled = laps.length === 0 && elapsedTime === 0;
+            btnLap.disabled = true;
+            btnSendToMatrix.disabled = laps.length === 0;
+            btnExport.disabled = laps.length === 0;
+            currentLapNum.textContent = laps.length + 1;
+
+            closeHistoryModal();
+            lucide.createIcons();
+            updateDisplay();
+            renderLaps();
+            renderStudySheet();
+            updateStats();
+            if (laps.length === 0 && sheetActivities.length > 0) {
+                switchView('matrix');
+            }
+            showToast(`Cargado: "${study.operation}"`);
+        }
+
+        // --- FLUJO NUEVA TOMA (+) Y HOJA DE ESTUDIO DE TIEMPOS ---
+        function openNewTakeModal() {
+            const currentOp = document.getElementById('operation-name').value.trim();
+            const currentSt = document.getElementById('operator-name').value.trim();
+            const currentDesc = document.getElementById('element-description').value.trim();
+            const currentV = document.getElementById('rating-factor').value || '1.0';
+            const currentF = document.getElementById('frequency-factor').value || '1';
+
+            document.getElementById('new-take-operation').value = currentOp;
+            document.getElementById('new-take-station').value = '';
+            document.getElementById('new-take-operator').value = currentSt;
+            document.getElementById('new-take-description').value = '';
+            document.getElementById('new-take-rating').value = currentV;
+            document.getElementById('new-take-frequency').value = currentF;
+
+            const pendingText = document.getElementById('pending-laps-text');
+            if (laps.length > 0) {
+                pendingText.innerHTML = `Se pasarán <strong>${laps.length}</strong> ${laps.length === 1 ? 'tiempo tomado' : 'tiempos tomados'} de <em>"${currentDesc || currentOp}"</em> a la <strong>Hoja de Estudio de Tiempos</strong> antes de iniciar la nueva toma.`;
+            } else {
+                pendingText.innerHTML = `No hay tiempos registrados en el ciclo actual. Se configurará directamente la <strong>nueva toma</strong>.`;
+            }
+
+            newTakeModal.classList.remove('hidden');
+            newTakeModal.classList.add('flex');
+            setTimeout(() => {
+                document.getElementById('new-take-operation').focus();
+            }, 50);
+        }
+
+        function closeNewTakeModal() {
+            newTakeModal.classList.add('hidden');
+            newTakeModal.classList.remove('flex');
+        }
+
+        function confirmNewTake() {
+            const nextOperation = document.getElementById('new-take-operation').value.trim();
+            const nextStation = document.getElementById('new-take-station').value.trim();
+            const nextOperator = document.getElementById('new-take-operator').value.trim();
+            const nextDescription = document.getElementById('new-take-description').value.trim();
+            const nextRating = parseFloat(document.getElementById('new-take-rating').value) || 1.0;
+            const nextFrequency = parseInt(document.getElementById('new-take-frequency').value, 10) || 1;
+
+            if (!nextOperation) {
+                showToast('Ingresa el nombre de la operación o proceso');
+                document.getElementById('new-take-operation').focus();
+                return;
+            }
+            if (!nextStation) {
+                showToast('Ingresa la estación o sub-operación');
+                document.getElementById('new-take-station').focus();
+                return;
+            }
+
+            // Si hay tiempos tomados antes de empezar la nueva toma, pasan a la Hoja de Estudio
+            if (laps.length > 0) {
+                archiveCurrentLapsToMatrix();
+            }
+
+            activeTargetActivityId = null;
+            updateComplementaryBanner();
+
+            // Aplicar los nuevos datos de operación y estación/operario para la nueva toma
+            document.getElementById('operation-name').value = nextOperation;
+            const combinedStationOperator = nextOperator ? `${nextStation} (${nextOperator})` : nextStation;
+            document.getElementById('operator-name').value = combinedStationOperator;
+            document.getElementById('element-description').value = nextDescription || `${nextOperation} - ${nextStation}`;
+            document.getElementById('rating-factor').value = nextRating;
+            document.getElementById('frequency-factor').value = nextFrequency;
+
+            // Reiniciar cronómetro y ciclos activos para la nueva toma
+            isRunning = false;
+            cancelAnimationFrame(animationFrameId);
+            startTime = 0;
+            elapsedTime = 0;
+            lastLapTime = 0;
+            laps = [];
+
+            btnStartPause.classList.remove('bg-amber-500', 'hover:bg-amber-600', 'shadow-amber-500/20');
+            btnStartPause.classList.add('bg-blue-600', 'hover:bg-blue-700', 'shadow-blue-600/20');
+            textStartPause.textContent = 'Iniciar';
+            iconStartPause.setAttribute('data-lucide', 'play');
+
+            statusDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 transition-colors';
+            statusText.textContent = `Nueva toma lista: ${nextStation}`;
+            statusText.className = 'text-xs font-semibold uppercase tracking-widest text-emerald-600';
+
+            btnReset.disabled = true;
+            btnLap.disabled = true;
+            btnSendToMatrix.disabled = true;
+            btnExport.disabled = true;
+            currentLapNum.textContent = '1';
+
+            closeNewTakeModal();
+            lucide.createIcons();
+            updateDisplay();
+            renderLaps();
+            updateStats();
+            renderStudySheet();
+            showToast(`Nueva toma configurada: ${nextOperation} - ${nextStation}`);
+        }
+
+        function renderStudySheet() {
+            sheetActivityCount.textContent = `${sheetActivities.length} ${sheetActivities.length === 1 ? 'actividad' : 'actividades'}`;
+            btnClearSheet.disabled = sheetActivities.length === 0;
+            if (sheetActivities.length > 0) {
+                matrixBadge.textContent = sheetActivities.length;
+                matrixBadge.classList.remove('hidden');
+            } else {
+                matrixBadge.classList.add('hidden');
+            }
+
+            // Base mínima de 10 columnas de observación, o más si alguna actividad superó las 10 tomas
+            const maxObsCount = sheetActivities.reduce((max, act) => Math.max(max, act.observations.length), 10);
+
+            const obsHeaders = [];
+            for (let i = 1; i <= maxObsCount; i++) {
+                obsHeaders.push(`<th class="py-3 px-2 border-r border-slate-200 w-14">${i}</th>`);
+            }
+
+            studySheetThead.innerHTML = `
+                <tr class="bg-white border-b-2 border-slate-800 text-[11px] font-bold text-slate-900 uppercase tracking-wider text-center">
+                    <th class="py-3 px-2.5 border-r border-slate-200 w-16">N° ACT</th>
+                    <th class="py-3 px-3 border-r border-slate-200 text-left min-w-[240px]">DESCRIPCIÓN DETALLADA DEL ELEMENTO</th>
+                    <th class="py-3 px-2.5 border-r border-slate-200 w-36">NOMBRE DEL OPERARIO</th>
+                    <th class="py-3 px-2 border-r border-slate-200 w-24">V<br><span class="text-[10px] font-semibold text-slate-500 normal-case">(Valoración)</span></th>
+                    ${obsHeaders.join('')}
+                    <th class="py-3 px-2 border-r border-slate-200 w-14 bg-slate-50">F</th>
+                    <th class="py-3 px-2 border-r border-slate-200 w-16 bg-slate-50">n</th>
+                    <th class="py-3 px-2.5 w-36">ACCIONES</th>
+                </tr>
+            `;
+
+            if (sheetActivities.length === 0) {
+                sheetEmptyState.firstElementChild.setAttribute('colspan', String(maxObsCount + 7));
+                studySheetBody.innerHTML = '';
+                studySheetBody.appendChild(sheetEmptyState);
+                renderStandardTimeSheet();
+                return;
+            }
+
+            studySheetBody.innerHTML = sheetActivities.map((act, idx) => {
+                const actNum = idx + 1;
+                const optimalN = getActivityOptimalN(act);
+                const hasNumericN = typeof optimalN === 'number';
+                const extraCount = hasNumericN && act.observations.length > optimalN ? act.observations.length - optimalN : 0;
+                const missingCount = hasNumericN && act.observations.length < optimalN ? optimalN - act.observations.length : 0;
+
+                const obsCells = [];
+                for (let i = 0; i < maxObsCount; i++) {
+                    const val = act.observations[i];
+                    const isExtra = hasNumericN && i >= optimalN && val !== undefined;
+                    const cellBg = isExtra ? 'bg-amber-50/90' : '';
+
+                    obsCells.push(`
+                        <td class="py-1.5 px-1 border-r border-slate-200 text-center font-mono tabular-nums relative group ${cellBg}">
+                            ${val !== undefined ? `
+                                <div class="inline-flex items-center justify-center gap-0.5">
+                                    <input type="text" inputmode="decimal" value="${val}"
+                                        onchange="updateObservationValue('${act.id}', ${i}, this.value)"
+                                        title="Editar observación #${i + 1}"
+                                        class="no-spinner w-12 px-1 py-0.5 text-center font-mono text-xs tabular-nums rounded border border-transparent hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:outline-none bg-transparent ${isExtra ? 'text-amber-800 font-semibold' : 'text-slate-800 font-medium'}">
+                                    <button onclick="deleteObservationFromActivity('${act.id}', ${i})" title="Eliminar toma #${i + 1}"
+                                        class="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-red-600 transition-opacity leading-none font-sans font-bold">×</button>
+                                </div>
+                            ` : ''}
+                        </td>
+                    `);
+                }
+
+                let statusActionHtml = '';
+                if (missingCount > 0) {
+                    statusActionHtml = `
+                        <button onclick="startComplementaryTake('${act.id}')" title="Tomar las ${missingCount} muestras faltantes para completar n = ${optimalN}"
+                            class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-semibold hover:bg-blue-100 transition-colors">
+                            <i data-lucide="plus" class="w-3 h-3"></i>
+                            <span>Faltan ${missingCount}</span>
+                        </button>
+                    `;
+                } else if (extraCount > 0) {
+                    statusActionHtml = `
+                        <button onclick="trimExtraObservations('${act.id}')" title="Eliminar las ${extraCount} tomas extras para dejar n = ${optimalN}"
+                            class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-semibold hover:bg-amber-200 transition-colors">
+                            <i data-lucide="scissors" class="w-3 h-3"></i>
+                            <span>Borrar +${extraCount}</span>
+                        </button>
+                    `;
+                } else if (hasNumericN) {
+                    statusActionHtml = `
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[10px] font-semibold">
+                            <i data-lucide="check" class="w-3 h-3"></i>
+                            <span>OK</span>
+                        </span>
+                    `;
+                }
+
+                return `
+                    <tr class="hover:bg-slate-50/80 transition-colors">
+                        <td class="py-2.5 px-2.5 border-r border-slate-200 text-center font-mono font-bold text-slate-800">${actNum}</td>
+                        <td class="py-2.5 px-3 border-r border-slate-200 text-slate-800 leading-snug">
+                            <span class="font-bold underline decoration-slate-400">${act.operation}:</span> ${act.description}
+                        </td>
+                        <td class="py-2.5 px-2.5 border-r border-slate-200 bg-blue-50/60 text-slate-800 font-medium text-center">
+                            ${act.operator || '-'}
+                        </td>
+                        <td class="py-1.5 px-1.5 border-r border-slate-200 text-center font-mono tabular-nums">
+                            <input type="text" inputmode="decimal" value="${act.rating}"
+                                onchange="updateActivityRating('${act.id}', this.value)"
+                                title="Editar valoración (V)"
+                                class="no-spinner w-16 px-1.5 py-1 text-center font-mono text-xs font-semibold text-slate-800 bg-slate-50/80 border border-slate-200 rounded-lg hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:outline-none">
+                        </td>
+                        ${obsCells.join('')}
+                        <td class="py-1.5 px-1.5 border-r border-slate-200 text-center font-mono bg-slate-50/70 tabular-nums">
+                            <input type="text" inputmode="numeric" value="${act.frequency}"
+                                onchange="updateActivityFrequency('${act.id}', this.value)"
+                                title="Editar frecuencia (F)"
+                                class="no-spinner w-12 px-1 py-1 text-center font-mono text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-lg hover:border-slate-300 focus:border-blue-500 focus:outline-none">
+                        </td>
+                        <td class="py-2.5 px-2 border-r border-slate-200 text-center font-mono font-bold text-slate-900 bg-slate-50/70 tabular-nums">
+                            ${optimalN}
+                        </td>
+                        <td class="py-2.5 px-2 text-center">
+                            <div class="inline-flex items-center justify-center gap-1.5">
+                                ${statusActionHtml}
+                                <button onclick="deleteSheetActivity('${act.id}')" title="Eliminar actividad" class="text-slate-300 hover:text-red-500 p-1 rounded-lg hover:bg-red-50 transition-colors">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            renderStandardTimeSheet();
+            lucide.createIcons();
+        }
+
+        // --- RENDERIZADO Y CÁLCULO DE VENTANA 3: TIEMPO ESTÁNDAR ---
+        function renderStandardTimeSheet() {
+            if (!standardTimeBody) return;
+            btnExportStandard.disabled = sheetActivities.length === 0;
+
+            if (sheetActivities.length === 0) {
+                standardTimeBody.innerHTML = '';
+                standardTimeBody.appendChild(standardEmptyState);
+                standardTimeFoot.classList.add('hidden');
+                return;
+            }
+
+            let totalObserved = 0;
+            let totalBasic = 0;
+            let totalStandard = 0;
+            let totalHomologated = 0;
+
+            standardTimeBody.innerHTML = sheetActivities.map((act, idx) => {
+                const actNum = idx + 1;
+                const obsCount = act.observations.length;
+                const sumObs = act.observations.reduce((acc, v) => acc + v, 0);
+                const avgObs = obsCount > 0 ? (sumObs / obsCount) : 0;
+                const rating = parseFloat(act.rating) || 1.0;
+                const frequency = parseFloat(act.frequency);
+                const safeFrequency = isNaN(frequency) || frequency <= 0 ? 1 : frequency;
+                const allowancePct = act.allowancePercent !== undefined ? parseFloat(act.allowancePercent) : 0;
+                const safeAllowancePct = isNaN(allowancePct) ? 0 : allowancePct;
+
+                const basicTime = avgObs * rating;
+                const standardTime = basicTime * (1 + (safeAllowancePct / 100));
+                const homologatedTime = standardTime / safeFrequency;
+
+                totalObserved += avgObs;
+                totalBasic += basicTime;
+                totalStandard += standardTime;
+                totalHomologated += homologatedTime;
+
+                return `
+                    <tr class="hover:bg-slate-50/80 transition-colors">
+                        <td class="py-3 px-2.5 border-r border-slate-200 text-center font-mono font-bold text-slate-900">${actNum}</td>
+                        <td class="py-3 px-3 border-r border-slate-200 bg-sky-100/70 text-slate-900 leading-snug">
+                            <span class="font-bold underline decoration-slate-500">${act.operation}:</span> ${act.description}
+                        </td>
+                        <td class="py-3 px-2.5 border-r border-slate-200 bg-sky-100/70 text-slate-900 font-medium text-center">
+                            ${act.operator || '-'}
+                        </td>
+                        <td class="py-3 px-2 border-r border-slate-200 text-center font-mono font-semibold text-slate-800 tabular-nums">
+                            ${rating.toFixed(2)}
+                        </td>
+                        <td class="py-3 px-2.5 border-r border-slate-200 text-center font-mono font-semibold text-slate-800 tabular-nums">
+                            ${avgObs.toFixed(2)}
+                        </td>
+                        <td class="py-3 px-2.5 border-r border-slate-200 text-center font-mono font-semibold text-blue-700 tabular-nums">
+                            ${basicTime.toFixed(2)}
+                        </td>
+                        <td class="py-3 px-2 border-r border-slate-200 text-center">
+                            <div class="inline-flex items-center justify-center gap-0.5">
+                                <input type="text" inputmode="decimal" value="${safeAllowancePct}"
+                                    onchange="updateActivityAllowance('${act.id}', this.value)"
+                                    class="no-spinner w-14 px-1.5 py-1 text-center font-mono font-semibold text-slate-800 bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500">
+                                <span class="text-slate-500 font-semibold">%</span>
+                                <button type="button" onclick="openAllowancesModal('${act.id}')" title="Seleccionar suplementos OIT para esta actividad"
+                                    class="ml-0.5 inline-flex items-center justify-center w-4 h-4 rounded-full border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-600 hover:text-white transition-colors text-[10px] font-serif italic font-bold leading-none shrink-0">
+                                    i
+                                </button>
+                            </div>
+                        </td>
+                        <td class="py-3 px-2.5 border-r border-slate-200 text-center font-mono font-bold text-slate-900 tabular-nums">
+                            ${standardTime.toFixed(2)}
+                        </td>
+                        <td class="py-3 px-2.5 border-slate-200 bg-emerald-600/90 text-white text-center font-mono font-bold text-xs tabular-nums">
+                            ${homologatedTime.toFixed(2)}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            standardTimeFoot.classList.remove('hidden');
+            standardTimeFoot.innerHTML = `
+                <tr>
+                    <td colspan="4" class="py-3 px-3 border-r border-slate-200 text-right uppercase tracking-wider text-[11px] text-slate-600">Totales del Proceso:</td>
+                    <td class="py-3 px-2.5 border-r border-slate-200 text-center font-mono tabular-nums">${totalObserved.toFixed(2)}</td>
+                    <td class="py-3 px-2.5 border-r border-slate-200 text-center font-mono text-blue-700 tabular-nums">${totalBasic.toFixed(2)}</td>
+                    <td class="py-3 px-2.5 border-r border-slate-200 text-center text-slate-400">-</td>
+                    <td class="py-3 px-2.5 border-r border-slate-200 text-center font-mono text-slate-900 tabular-nums">${totalStandard.toFixed(2)}</td>
+                    <td class="py-3 px-2.5 bg-emerald-700 text-white text-center font-mono tabular-nums">${totalHomologated.toFixed(2)}</td>
+                </tr>
+            `;
+
+            renderCapacitySheet();
+        }
+
+        // --- RENDERIZADO Y CÁLCULO DE VENTANA 4: CAPACIDAD DE PRODUCCIÓN ---
+        function computeActivityMetrics(act) {
+            const obsCount = act.observations.length;
+            const sumObs = act.observations.reduce((acc, v) => acc + v, 0);
+            const avgObs = obsCount > 0 ? (sumObs / obsCount) : 0;
+            const rating = parseFloat(act.rating) || 1.0;
+            const frequency = parseFloat(act.frequency);
+            const safeFrequency = isNaN(frequency) || frequency <= 0 ? 1 : frequency;
+            const allowancePct = act.allowancePercent !== undefined ? parseFloat(act.allowancePercent) : 0;
+            const safeAllowancePct = isNaN(allowancePct) ? 0 : allowancePct;
+
+            const basicTime = avgObs * rating;
+            const standardTime = basicTime * (1 + (safeAllowancePct / 100));
+            const homologatedTime = standardTime / safeFrequency;
+            const capacityPerMin = homologatedTime > 0 ? (60 / homologatedTime) : 0;
+
+            return {
+                avgObs,
+                rating,
+                safeFrequency,
+                safeAllowancePct,
+                basicTime,
+                standardTime,
+                homologatedTime,
+                capacityPerMin
+            };
+        }
+
+        function renderCapacitySheet() {
+            if (!capacityTableBody) return;
+            if (btnExportCapacity) {
+                btnExportCapacity.disabled = sheetActivities.length === 0;
+            }
+
+            if (sheetActivities.length === 0) {
+                capacityTableBody.innerHTML = '';
+                capacityTableBody.appendChild(capacityEmptyState);
+                capacityTableFoot.classList.add('hidden');
+                return;
+            }
+
+            let minCapacity = Infinity;
+            const rowsData = sheetActivities.map((act, idx) => {
+                const metrics = computeActivityMetrics(act);
+                if (metrics.capacityPerMin > 0 && metrics.capacityPerMin < minCapacity) {
+                    minCapacity = metrics.capacityPerMin;
+                }
+                return { act, idx, metrics };
+            });
+
+            capacityTableBody.innerHTML = rowsData.map(({ act, idx, metrics }) => {
+                const isBottleneck = metrics.capacityPerMin > 0 && metrics.capacityPerMin === minCapacity && rowsData.filter(r => r.metrics.capacityPerMin > 0).length > 1;
+                return `
+                    <tr class="hover:bg-slate-50/80 transition-colors">
+                        <td class="py-3 px-2.5 border-r border-slate-200 text-center font-mono font-bold text-slate-900">${idx + 1}</td>
+                        <td class="py-3 px-3 border-r border-slate-200 text-slate-900 leading-snug">
+                            <span class="font-bold underline decoration-slate-400">${act.operation}:</span> ${act.description}
+                        </td>
+                        <td class="py-3 px-2.5 border-r border-slate-200 bg-blue-50/50 text-slate-800 font-medium text-center">
+                            ${act.operator || '-'}
+                        </td>
+                        <td class="py-3 px-2.5 border-r border-slate-200 text-center font-mono font-semibold text-slate-800 tabular-nums">
+                            ${metrics.standardTime.toFixed(2)}
+                        </td>
+                        <td class="py-3 px-2.5 border-r border-slate-200 text-center font-mono font-semibold text-slate-700 tabular-nums">
+                            ${metrics.safeFrequency}
+                        </td>
+                        <td class="py-3 px-2.5 border-r border-slate-200 text-center font-mono font-bold text-emerald-700 tabular-nums">
+                            ${metrics.homologatedTime.toFixed(2)}
+                        </td>
+                        <td class="py-3 px-3 text-center font-mono font-bold tabular-nums ${isBottleneck ? 'bg-amber-100 text-amber-900' : 'bg-amber-50/60 text-slate-900'}">
+                            <span>${metrics.capacityPerMin.toFixed(2)}</span>
+                            <span class="text-[11px] font-sans font-semibold text-slate-500 ml-1">und/min</span>
+                            ${isBottleneck ? '<span class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-amber-600 text-white font-sans uppercase tracking-wider">Cuello</span>' : ''}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            const bottleneckCap = isFinite(minCapacity) ? minCapacity : 0;
+            const hourlyYield = bottleneckCap * 60;
+            capacityTableFoot.classList.remove('hidden');
+            capacityTableFoot.innerHTML = `
+                <tr>
+                    <td colspan="6" class="py-3 px-3 border-r border-slate-200 text-right uppercase tracking-wider text-[11px] text-slate-600">
+                        Rend/hora <span class="font-normal normal-case text-slate-500">(Cuello de botella × 60 min):</span>
+                    </td>
+                    <td class="py-3 px-3 bg-amber-600 text-white text-center font-mono tabular-nums">
+                        ${hourlyYield.toFixed(2)} <span class="text-[11px] font-sans font-semibold text-amber-100">und/hora</span>
+                    </td>
+                </tr>
+            `;
+        }
+
+        function exportCapacityCSV() {
+            if (sheetActivities.length === 0) return;
+
+            let csvContent = "data:text/csv;charset=utf-8,";
+            csvContent += "N° ACT,OPERACION / ELEMENTO,NOMBRE DEL OPERARIO,Tiempo Stad.,Frecuencia (F),Homologacion,Capacidad (60 / Homologacion und/min)\n";
+
+            sheetActivities.forEach((act, idx) => {
+                const metrics = computeActivityMetrics(act);
+                const descClean = `${act.operation}: ${act.description}`.replace(/,/g, ';');
+                const opClean = (act.operator || '-').replace(/,/g, ';');
+                csvContent += `${idx + 1},"${descClean}","${opClean}",${metrics.standardTime.toFixed(2)},${metrics.safeFrequency},${metrics.homologatedTime.toFixed(2)},${metrics.capacityPerMin.toFixed(2)}\n`;
+            });
+
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", "Capacidad_de_Produccion.csv");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            showToast('Tabla de Capacidad de Producción exportada a CSV');
+        }
+
+        function updateActivityAllowance(activityId, value) {
+            const act = sheetActivities.find(a => a.id === activityId);
+            if (!act) return;
+            const parsed = parseFloat(value);
+            act.allowancePercent = isNaN(parsed) || parsed < 0 ? 0 : parsed;
+            renderStandardTimeSheet();
+        }
+
+        function updateActivityRating(activityId, value) {
+            const act = sheetActivities.find(a => a.id === activityId);
+            if (!act) return;
+            const parsed = parseFloat(value);
+            act.rating = isNaN(parsed) || parsed <= 0 ? 1.0 : parsed;
+            renderStudySheet();
+            showToast('Valoración (V) actualizada');
+        }
+
+        function updateActivityFrequency(activityId, value) {
+            const act = sheetActivities.find(a => a.id === activityId);
+            if (!act) return;
+            const parsed = parseInt(value, 10);
+            act.frequency = isNaN(parsed) || parsed < 1 ? 1 : parsed;
+            renderStudySheet();
+            showToast('Frecuencia (F) actualizada');
+        }
+
+        function updateObservationValue(activityId, obsIndex, value) {
+            const act = sheetActivities.find(a => a.id === activityId);
+            if (!act || act.observations[obsIndex] === undefined) return;
+            const parsed = parseFloat(value);
+            if (isNaN(parsed) || parsed < 0) {
+                renderStudySheet();
+                return;
+            }
+            act.observations[obsIndex] = Number(parsed.toFixed(2));
+            // Si se edita una muestra dentro del tramo preliminar inicial (antes de tener tomas complementarias),
+            // actualizamos el n preliminar fijado; si ya existen tomas complementarias, n permanece fijo.
+            const baseCount = typeof act.preliminaryCount === 'number' ? act.preliminaryCount : act.observations.length;
+            if (act.observations.length <= baseCount && obsIndex < baseCount) {
+                const recalcN = calculateOptimalSampleSize(act.observations);
+                if (typeof recalcN === 'number') {
+                    act.fixedOptimalN = recalcN;
+                }
+            }
+            renderStudySheet();
+            updateComplementaryBanner();
+            showToast(`Observación #${obsIndex + 1} actualizada`);
+        }
+
+        function exportStandardCSV() {
+            if (sheetActivities.length === 0) return;
+
+            let csvContent = "data:text/csv;charset=utf-8,";
+            csvContent += "N° ACT,DESCRIPCION DETALLADA DEL ELEMENTO,NOMBRE DEL OPERARIO,V (Valoracion),Tiempo Obs.,Tiemp basico,Suplemen (%),Tiempo Stad.,Frecuencia (F),Homologacion\n";
+
+            sheetActivities.forEach((act, idx) => {
+                const obsCount = act.observations.length;
+                const avgObs = obsCount > 0 ? act.observations.reduce((a, b) => a + b, 0) / obsCount : 0;
+                const rating = parseFloat(act.rating) || 1.0;
+                const frequency = parseFloat(act.frequency) || 1;
+                const allowancePct = act.allowancePercent !== undefined ? parseFloat(act.allowancePercent) : 0;
+                const basicTime = avgObs * rating;
+                const standardTime = basicTime * (1 + (allowancePct / 100));
+                const homologatedTime = standardTime / frequency;
+
+                const descClean = `${act.operation}: ${act.description}`.replace(/,/g, ';');
+                const opClean = (act.operator || '-').replace(/,/g, ';');
+                csvContent += `${idx + 1},"${descClean}","${opClean}",${rating.toFixed(2)},${avgObs.toFixed(2)},${basicTime.toFixed(2)},${allowancePct}%,${standardTime.toFixed(2)},${frequency},${homologatedTime.toFixed(2)}\n`;
+            });
+
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", "Calculo_Tiempo_Estandar.csv");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            showToast('Tabla de Tiempo Estándar exportada a CSV');
+        }
+
+        function deleteObservationFromActivity(activityId, obsIndex) {
+            const act = sheetActivities.find(a => a.id === activityId);
+            if (!act) return;
+            act.observations.splice(obsIndex, 1);
+            // El cálculo de n se realizó una sola vez con las tomas preliminares;
+            // borrar tomas sobrantes u observaciones no recalcula n.
+            if (act.observations.length === 0) {
+                sheetActivities = sheetActivities.filter(a => a.id !== activityId);
+                if (activeTargetActivityId === activityId) {
+                    activeTargetActivityId = null;
+                    updateComplementaryBanner();
+                }
+            }
+            renderStudySheet();
+            updateComplementaryBanner();
+            showToast('Observación eliminada');
+        }
+
+        function trimExtraObservations(activityId) {
+            const act = sheetActivities.find(a => a.id === activityId);
+            if (!act) return;
+            const optimalN = getActivityOptimalN(act);
+            if (typeof optimalN === 'number' && act.observations.length > optimalN) {
+                const removed = act.observations.length - optimalN;
+                act.observations = act.observations.slice(0, optimalN);
+                renderStudySheet();
+                updateComplementaryBanner();
+                showToast(`Se eliminaron ${removed} ${removed === 1 ? 'toma extra' : 'tomas extras'}`);
+            }
+        }
+
+        function deleteSheetActivity(id) {
+            sheetActivities = sheetActivities.filter(a => a.id !== id);
+            if (activeTargetActivityId === id) {
+                activeTargetActivityId = null;
+                updateComplementaryBanner();
+            }
+            renderStudySheet();
+            showToast('Actividad eliminada de la hoja');
+        }
+
+        function clearSheetActivities() {
+            sheetActivities = [];
+            activeTargetActivityId = null;
+            updateComplementaryBanner();
+            renderStudySheet();
+            showToast('Hoja de estudio limpiada');
+        }
+
+        newTakeModal.addEventListener('click', (e) => {
+            if (e.target === newTakeModal) {
+                closeNewTakeModal();
+            }
+        });
+
+        function deleteSavedStudy(id) {
+            let studies = getSavedStudies();
+            studies = studies.filter(s => s.id !== id);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(studies));
+            updateSavedBadge();
+            renderSavedStudies();
+            showToast('Estudio eliminado del historial');
+        }
+
+        // Cerrar modal al hacer clic fuera del contenedor
+        historyModal.addEventListener('click', (e) => {
+            if (e.target === historyModal) {
+                closeHistoryModal();
+            }
+        });
+
+        // --- RENDERIZADO DE TABLA Y ESTADÍSTICAS ---
+        function renderLaps() {
+            if (laps.length === 0) {
+                lapsTableBody.innerHTML = '';
+                lapsTableBody.appendChild(emptyState);
+                return;
+            }
+
+            let minTime = Infinity;
+            let maxTime = -Infinity;
+            if (laps.length > 1) {
+                laps.forEach(l => {
+                    if (l.lapTimeMs < minTime) minTime = l.lapTimeMs;
+                    if (l.lapTimeMs > maxTime) maxTime = l.lapTimeMs;
+                });
+            }
+
+            const targetAct = activeTargetActivityId ? sheetActivities.find(a => a.id === activeTargetActivityId) : null;
+            const baseOffset = targetAct ? targetAct.observations.length : 0;
+
+            lapsTableBody.innerHTML = laps.map(lap => {
+                const formattedLap = currentUnit === 'standard' 
+                    ? formatStandard(lap.lapTimeMs) 
+                    : formatDecimalMinutes(lap.lapTimeMs, true);
+                
+                const formattedTotal = currentUnit === 'standard' 
+                    ? formatStandard(lap.totalTimeMs) 
+                    : formatDecimalMinutes(lap.totalTimeMs, true);
+
+                let badgeClass = 'text-slate-800 font-semibold';
+                let badgeTag = '';
+
+                if (laps.length > 1) {
+                    if (lap.lapTimeMs === minTime) {
+                        badgeClass = 'text-emerald-600 font-bold';
+                        badgeTag = '<span class="ml-1.5 text-[10px] bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded font-sans">Mín</span>';
+                    } else if (lap.lapTimeMs === maxTime) {
+                        badgeClass = 'text-amber-600 font-bold';
+                        badgeTag = '<span class="ml-1.5 text-[10px] bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded font-sans">Máx</span>';
+                    }
+                }
+
+                return `
+                    <tr class="hover:bg-slate-50/80 transition-colors group">
+                        <td class="py-3 px-4 text-center font-mono text-xs font-semibold text-slate-400">#${baseOffset + lap.id}</td>
+                        <td class="py-3 px-4 font-mono text-sm tabular-nums ${badgeClass}">
+                            ${formattedLap}${badgeTag}
+                        </td>
+                        <td class="py-3 px-4 font-mono text-xs text-slate-500 tabular-nums">
+                            ${formattedTotal}
+                        </td>
+                        <td class="py-3 px-4 text-center">
+                            <button onclick="deleteLap(${lap.id})" title="Eliminar lectura" class="text-slate-300 hover:text-red-500 transition-colors p-1 rounded-lg hover:bg-red-50">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function updateStats() {
+            const countEl = document.getElementById('stat-count');
+            const avgEl = document.getElementById('stat-avg');
+            const minEl = document.getElementById('stat-min');
+            const maxEl = document.getElementById('stat-max');
+
+            countEl.textContent = laps.length;
+
+            if (laps.length === 0) {
+                avgEl.textContent = '-';
+                minEl.textContent = '-';
+                maxEl.textContent = '-';
+                return;
+            }
+
+            const times = laps.map(l => l.lapTimeMs);
+            const sum = times.reduce((a, b) => a + b, 0);
+            const avg = sum / times.length;
+            const min = Math.min(...times);
+            const max = Math.max(...times);
+
+            const formatFn = currentUnit === 'standard' 
+                ? (ms) => formatStandard(ms) 
+                : (ms) => formatDecimalMinutes(ms, false);
+
+            avgEl.textContent = formatFn(avg);
+            minEl.textContent = formatFn(min);
+            maxEl.textContent = formatFn(max);
+        }
+
+        // --- CAMBIO DE UNIDAD ---
+        function setUnit(unit) {
+            currentUnit = unit;
+            const btnStd = document.getElementById('unit-standard');
+            const btnDec = document.getElementById('unit-decimal');
+
+            if (unit === 'standard') {
+                btnStd.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white text-slate-900 shadow-sm';
+                btnDec.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900';
+            } else {
+                btnDec.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white text-slate-900 shadow-sm';
+                btnStd.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900';
+            }
+
+            updateDisplay();
+            renderLaps();
+            updateStats();
+        }
+
+        // --- EXPORTACIÓN A CSV ---
+        function exportCSV() {
+            if (laps.length === 0) return;
+
+            const operation = document.getElementById('operation-name').value || 'Sin nombre';
+            const operator = document.getElementById('operator-name').value || 'Sin asignar';
+            const date = new Date().toLocaleDateString('es-ES');
+
+            const orderedLaps = [...laps].reverse();
+
+            let csvContent = "data:text/csv;charset=utf-8,";
+            csvContent += `Estudio de Tiempos - ChronoLean\n`;
+            csvContent += `Operacion:,${operation.replace(/,/g, '')}\n`;
+            csvContent += `Operario/Estacion:,${operator.replace(/,/g, '')}\n`;
+            csvContent += `Fecha:,${date}\n\n`;
+            csvContent += `Ciclo,Tiempo Ciclo (MM:SS.cc),Tiempo Ciclo (Min Decimales),Tiempo Ciclo (Segundos),Tiempo Acumulado (Min Decimales)\n`;
+
+            orderedLaps.forEach(lap => {
+                const std = formatStandard(lap.lapTimeMs);
+                const dec = (lap.lapTimeMs / 60000).toFixed(4);
+                const sec = (lap.lapTimeMs / 1000).toFixed(3);
+                const totDec = (lap.totalTimeMs / 60000).toFixed(4);
+                csvContent += `${lap.id},${std},${dec},${sec},${totDec}\n`;
+            });
+
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `Estudio_Tiempos_${operation.replace(/\s+/g, '_')}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            showToast('Archivo CSV descargado correctamente');
+        }
+
+        // --- NOTIFICACIÓN TOAST ---
+        let toastTimeout;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').textContent = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        // --- ATAJOS DE TECLADO ---
+        document.addEventListener('keydown', (e) => {
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+
+            if (e.code === 'Space') {
+                e.preventDefault();
+                toggleTimer();
+            } else if (e.code === 'KeyV' || e.code === 'Enter') {
+                if (isRunning) {
+                    e.preventDefault();
+                    recordLap();
+                }
+            } else if (e.code === 'KeyR') {
+                if (!btnReset.disabled) {
+                    e.preventDefault();
+                    resetTimer();
+                }
+            }
+        });
+
+        // Inicializar vista
+        updateDisplay();
+        updateSavedBadge();
+        renderStudySheet();
+    </script>
+</body>
+</html>
